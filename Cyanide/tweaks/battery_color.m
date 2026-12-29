@@ -28,6 +28,7 @@
 #import <stdint.h>
 #import <string.h>
 #import <strings.h>
+#import <unistd.h>
 
 // Candidate class names for the battery item view across iOS generations.
 static const char *const kBatteryClassCandidates[] = {
@@ -62,6 +63,12 @@ static const int kColorGetterCount =
 static uint64_t gBCFound[kBCMaxFound];
 static int      gBCFoundCount = 0;
 static uint64_t gBCAnchorSignal = 0;   // first STUIStatusBar*SignalView seen
+
+// Shape/fill layers we recolor, cached so we can re-assert red over a short
+// window (iOS repaints the glyph, so a single set is invisible).
+#define kBCMaxLayers 32
+static uint64_t gBCLayers[kBCMaxLayers];
+static int      gBCLayerCount = 0;
 
 // Cached classes / sels.
 static uint64_t gClsUIApplication = 0;
@@ -178,6 +185,7 @@ static void bc_discover(void)
 {
     gBCFoundCount = 0;
     gBCAnchorSignal = 0;
+    gBCLayerCount = 0;
     bc_ensure_classes();
 
     uint64_t app = r_msg2_main(gClsUIApplication, "sharedApplication", 0, 0, 0, 0);
@@ -250,10 +258,12 @@ static void bc_color_layer_tree(uint64_t layer, int depth, uint64_t redCG, int *
     if (isShape) {
         r_msg2_main(layer, "setFillColor:", redCG, 0, 0, 0);
         if (r_responds(layer, "setStrokeColor:")) r_msg2_main(layer, "setStrokeColor:", redCG, 0, 0, 0);
+        if (gBCLayerCount < kBCMaxLayers) gBCLayers[gBCLayerCount++] = layer;
         (*affected)++;
     } else if (depth >= 1 && r_responds(layer, "setBackgroundColor:")) {
         // A plain CALayer used as a fill tints via backgroundColor (CGColorRef).
         r_msg2_main(layer, "setBackgroundColor:", redCG, 0, 0, 0);
+        if (gBCLayerCount < kBCMaxLayers) gBCLayers[gBCLayerCount++] = layer;
         (*affected)++;
     }
     if (r_responds(layer, "setNeedsDisplay")) r_msg2_main(layer, "setNeedsDisplay", 0, 0, 0, 0);
@@ -339,8 +349,22 @@ bool battery_color_probe_and_redden(void)
         totalApplied += bc_probe_and_apply(gBCFound[i], red, redCG);
     }
 
+    // Hold red: iOS repaints the glyph right after a single set, so re-assert
+    // the CGColor on the cached shape/fill layers for a few seconds. WATCH the
+    // battery during this window — if it is reachable at all, it goes red here.
+    if (redCG && gBCLayerCount > 0) {
+        log_user("[BATT] Holding red on %d layer(s) for ~8s — WATCH THE BATTERY NOW.\n", gBCLayerCount);
+        for (int iter = 0; iter < 40; iter++) {
+            for (int i = 0; i < gBCLayerCount; i++) {
+                r_msg2_main(gBCLayers[i], "setFillColor:", redCG, 0, 0, 0);
+            }
+            usleep(120000);  // ~120 ms between passes → ~8 s total
+        }
+        log_user("[BATT] Hold window ended.\n");
+    }
+
     if (totalApplied > 0) {
-        log_user("[OK] Red applied via %d target(s) (setters + layers). If the battery is now red, we add persistence next; a respring restores stock. If it is NOT red, the log's layer tree tells us where the glyph really paints.\n", totalApplied);
+        log_user("[OK] Red applied via %d target(s) (setters + layers), held ~8s. If you saw red, the real glyph IS reachable and we add persistence next (a respring restores stock). If you saw NO red at all, the layer tree is not the visible paint — overlay is the way.\n", totalApplied);
         return true;
     }
     log_user("[INFO] Battery view(s) found but nothing took color. The layer tree above shows the structure — next step is the overlay battery (any color).\n");
