@@ -48,6 +48,7 @@ typedef NS_ENUM(NSInteger, SettingsSection) {
     SectionAirDrop,
     SectionLiquidGlass,
     SectionAppSpeed,
+    SectionBatteryColor,
     SectionCount,
 };
 

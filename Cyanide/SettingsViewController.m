@@ -43,6 +43,7 @@
 #import "tweaks/darksword_tweaks.h"
 #import "tweaks/darksword_drag.h"
 #import "tweaks/app_speed.h"
+#import "tweaks/battery_color.h"
 #import "tweaks/darksword_ota.h"
 #import "tweaks/supervision.h"
 #import "tweaks/darksword_layout.h"
@@ -5186,6 +5187,25 @@ static bool settings_apply_app_speed(double coefficient)
             // Live memory patch — takes effect immediately, so the session is no
             // longer needed. Close it whether or not the write verified.
             settings_close_springboard_session_locked(ok ? "App Speed applied" : "App Speed failed");
+        }
+    }
+    return ok;
+}
+
+static bool settings_apply_battery_color(void)
+{
+    if (!settings_ensure_kexploit()) {
+        log_user("[BATT] Failed: kernel primitives were not acquired. Run the chain again.\n");
+        return false;
+    }
+    bool ok = false;
+    @synchronized (settings_rc_lock()) {
+        if (!settings_ensure_springboard_remote_call_locked()) {
+            printf("[BATT] could not open SpringBoard channel\n");
+        } else {
+            ok = battery_color_probe_and_redden();
+            // One-shot probe + recolor; the session is only needed while it runs.
+            settings_close_springboard_session_locked(ok ? "Battery color applied" : "Battery color probe");
         }
     }
     return ok;
@@ -16971,6 +16991,13 @@ static NSUInteger settings_tab_index_for_title(UITabBarController *tab, NSString
     ];
 }
 
+- (NSArray<NSDictionary *> *)batteryColorRows
+{
+    return @[
+        @{ @"kind": @"button", @"title": @"Probe + Make Red", @"action": @"batterycolor-red" },
+    ];
+}
+
 - (NSArray<NSDictionary *> *)parallaxRows
 {
     return @[
@@ -17778,6 +17805,7 @@ static const NSInteger kPasscodePreviewRow = 1;
         case SectionCallRecordingSound: return self.callRecordingSoundRows;
         case SectionHideHomeBar: return self.hideHomeBarRows;
         case SectionAppSpeed: return self.appSpeedRows;
+        case SectionBatteryColor: return self.batteryColorRows;
         case SectionParallax: return self.parallaxRows;
         case SectionAirDrop: return self.airDropRows;
         case SectionLiquidGlass: return self.liquidGlassRows;
@@ -17819,6 +17847,7 @@ static const NSInteger kPasscodePreviewRow = 1;
         @{ @"title": @"Powercuff",          @"icon": @"bolt.slash.fill",                     @"color": [UIColor systemOrangeColor], @"section": @(SectionPowercuff) },
         @{ @"title": @"Drag Coefficient",   @"icon": @"dial.medium.fill",                    @"color": [UIColor systemIndigoColor], @"section": @(SectionDragCoefficient) },
         @{ @"title": @"App Speed",          @"icon": @"speedometer",                         @"color": [UIColor systemGreenColor],  @"section": @(SectionAppSpeed) },
+        @{ @"title": @"Battery Color",      @"icon": @"battery.100.bolt",                    @"color": [UIColor systemRedColor],    @"section": @(SectionBatteryColor) },
         @{ @"title": @"Home Layout Extras", @"icon": @"square.dashed.inset.filled",          @"color": [UIColor systemPurpleColor], @"section": @(SectionLayoutExtras) },
         @{ @"title": @"Lock Screen Duration", @"icon": @"lock.rectangle.on.rectangle",       @"color": [UIColor systemIndigoColor], @"section": @(SectionLockScreenDuration) },
         @{ @"title": @"Automation Banners", @"icon": @"bell.slash.fill",      @"color": [UIColor systemOrangeColor], @"section": @(SectionAutomationBanners) },
@@ -18172,6 +18201,16 @@ static BOOL settings_is_mte_hidden_tool(NSDictionary *row)
                @"re-apply. Run the chain at least once first so kernel access is active.\n\n"
                @"A Cyanide-terminus custom tweak built on the RemoteCall engine (drag override "
                @"originally from kolbicz/DarkSword-Tweaks).";
+    }
+    if (s == SectionBatteryColor) {
+        return @"EXPERIMENTAL probe. Finds the status-bar battery view on this device, prints its "
+               @"exact class and which color selectors it exposes to the on-screen log, then tries "
+               @"to tint it red. Make sure the status bar is visible (home screen or an app) before "
+               @"tapping. If the battery turns red, the next version adds persistence and more colors; "
+               @"if the log says no color setter responds, we switch to a drawn overlay battery "
+               @"(which supports any color). Live memory change — a respring reverts it. Run the chain "
+               @"at least once first.\n\n"
+               @"A Cyanide-terminus custom tweak built on the RemoteCall engine.";
     }
     if (s == SectionHideHomeBar) {
         return @"Hides the bar at the bottom of the screen. It needs a respring to show, "
@@ -22759,6 +22798,14 @@ void cyanide_present_contact(UIViewController *host)
                  promptsForRespring:NO
                        successText:[NSString stringWithFormat:@"App animation speed: %@.", label]
                               work:^BOOL{ return settings_apply_app_speed(coeff); }];
+        return;
+    }
+
+    if (indexPath.section == SectionBatteryColor) {
+        [self runOneShotTweakNamed:@"Battery Color"
+                 promptsForRespring:NO
+                       successText:@"Battery probe done — check the log for the class and color API."
+                              work:^BOOL{ return settings_apply_battery_color(); }];
         return;
     }
 
