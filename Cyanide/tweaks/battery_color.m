@@ -235,7 +235,40 @@ static void bc_discover(void)
 
 // Probe one battery view: log class, responding getters (with current value
 // pointer) and setters, then apply systemRedColor to every setter present.
-static int bc_probe_and_apply(uint64_t view, uint64_t redColor)
+// Walk the view's CALayer tree. CAShapeLayers (the battery body/fill/pin/bolt)
+// carry their color in fillColor/strokeColor (CGColorRef), not in the view's
+// UIColor properties; plain CALayers may tint via backgroundColor. Set those
+// directly to the red CGColor and log the structure.
+static void bc_color_layer_tree(uint64_t layer, int depth, uint64_t redCG, int *affected)
+{
+    if (!r_is_objc_ptr(layer) || depth > 6) return;
+    char name[128];
+    bc_class_name(layer, name, sizeof(name));
+    bool isShape = r_responds(layer, "setFillColor:");
+    log_user("        layer d%d %s%s\n", depth, name[0] ? name : "?", isShape ? " [shape]" : "");
+
+    if (isShape) {
+        r_msg2_main(layer, "setFillColor:", redCG, 0, 0, 0);
+        if (r_responds(layer, "setStrokeColor:")) r_msg2_main(layer, "setStrokeColor:", redCG, 0, 0, 0);
+        (*affected)++;
+    } else if (depth >= 1 && r_responds(layer, "setBackgroundColor:")) {
+        // A plain CALayer used as a fill tints via backgroundColor (CGColorRef).
+        r_msg2_main(layer, "setBackgroundColor:", redCG, 0, 0, 0);
+        (*affected)++;
+    }
+    if (r_responds(layer, "setNeedsDisplay")) r_msg2_main(layer, "setNeedsDisplay", 0, 0, 0, 0);
+
+    uint64_t subs = r_msg2(layer, "sublayers", 0, 0, 0, 0);
+    if (!r_is_objc_ptr(subs)) return;
+    uint64_t cnt = r_msg(subs, gSelCount, 0, 0, 0, 0);
+    if (cnt == 0 || cnt > 64) return;
+    for (uint64_t i = 0; i < cnt; i++) {
+        uint64_t sl = r_msg(subs, gSelObjectAtIndex, i, 0, 0, 0);
+        bc_color_layer_tree(sl, depth + 1, redCG, affected);
+    }
+}
+
+static int bc_probe_and_apply(uint64_t view, uint64_t redColor, uint64_t redCG)
 {
     char name[128];
     bc_class_name(view, name, sizeof(name));
@@ -259,13 +292,25 @@ static int bc_probe_and_apply(uint64_t view, uint64_t redColor)
         }
     }
     if (applied == 0) {
-        log_user("      (no color setter responds — color is likely drawn inline; overlay needed)\n");
+        log_user("      (no UIColor setter responds)\n");
+    }
+
+    // The UIColor properties did not recolor the real glyph on iOS 27, so go to
+    // the layer tree where StatusKitUI actually paints the battery.
+    int layerAffected = 0;
+    if (redCG) {
+        uint64_t vlayer = r_msg2(view, "layer", 0, 0, 0, 0);
+        if (r_is_objc_ptr(vlayer)) {
+            log_user("      --- layer tree (CGColor set) ---\n");
+            bc_color_layer_tree(vlayer, 0, redCG, &layerAffected);
+            log_user("      layer color targets set: %d\n", layerAffected);
+        }
     }
 
     // Nudge a re-render.
     if (r_responds(view, "setNeedsLayout"))  r_msg2_main(view, "setNeedsLayout", 0, 0, 0, 0);
     if (r_responds(view, "setNeedsDisplay")) r_msg2_main(view, "setNeedsDisplay", 0, 0, 0, 0);
-    return applied;
+    return applied + layerAffected;
 }
 
 bool battery_color_probe_and_redden(void)
@@ -286,17 +331,18 @@ bool battery_color_probe_and_redden(void)
         log_user("[FAIL] Could not create a red UIColor.\n");
         return false;
     }
+    uint64_t redCG = r_msg2_main(red, "CGColor", 0, 0, 0, 0);  // CGColorRef for CALayer
 
-    log_user("[BATT] Found %d battery view(s). Applying red...\n", gBCFoundCount);
+    log_user("[BATT] Found %d battery view(s). Applying red (UIColor + layer CGColor)...\n", gBCFoundCount);
     int totalApplied = 0;
     for (int i = 0; i < gBCFoundCount; i++) {
-        totalApplied += bc_probe_and_apply(gBCFound[i], red);
+        totalApplied += bc_probe_and_apply(gBCFound[i], red, redCG);
     }
 
     if (totalApplied > 0) {
-        log_user("[OK] Red applied via %d color setter(s). If you see red, we add persistence next; a respring restores stock.\n", totalApplied);
+        log_user("[OK] Red applied via %d target(s) (setters + layers). If the battery is now red, we add persistence next; a respring restores stock. If it is NOT red, the log's layer tree tells us where the glyph really paints.\n", totalApplied);
         return true;
     }
-    log_user("[INFO] Battery view(s) found but no color setter responded. The log above names the class — next step is the overlay battery (any color).\n");
+    log_user("[INFO] Battery view(s) found but nothing took color. The layer tree above shows the structure — next step is the overlay battery (any color).\n");
     return false;
 }
