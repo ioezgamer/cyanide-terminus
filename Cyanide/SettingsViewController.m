@@ -42,6 +42,7 @@
 #import "tweaks/axonlite.h"
 #import "tweaks/darksword_tweaks.h"
 #import "tweaks/darksword_drag.h"
+#import "tweaks/app_speed.h"
 #import "tweaks/darksword_ota.h"
 #import "tweaks/supervision.h"
 #import "tweaks/darksword_layout.h"
@@ -5162,6 +5163,31 @@ static bool settings_apply_lock_screen_duration_body(long long seconds)
         }
     }
     settings_notify_package_queue_changed_async();
+    return ok;
+}
+
+// App Speed (our own tweak): overrides the UIKit animation drag coefficient in
+// SpringBoard live, so every SpringBoard animation (app open/close, multitasking)
+// runs faster (coefficient < 1.0) or slower (> 1.0); 1.0 restores stock. The
+// write is a live memory patch, so a respring reverts it. Modeled on
+// settings_apply_lock_screen_duration_body above.
+static bool settings_apply_app_speed(double coefficient)
+{
+    if (!settings_ensure_kexploit()) {
+        log_user("[APP SPEED] Failed: kernel primitives were not acquired. Run the chain again.\n");
+        return false;
+    }
+    bool ok = false;
+    @synchronized (settings_rc_lock()) {
+        if (!settings_ensure_springboard_remote_call_locked()) {
+            printf("[APP SPEED] could not open SpringBoard channel\n");
+        } else {
+            ok = app_speed_apply(coefficient);
+            // Live memory patch — takes effect immediately, so the session is no
+            // longer needed. Close it whether or not the write verified.
+            settings_close_springboard_session_locked(ok ? "App Speed applied" : "App Speed failed");
+        }
+    }
     return ok;
 }
 
@@ -16935,6 +16961,16 @@ static NSUInteger settings_tab_index_for_title(UITabBarController *tab, NSString
     ];
 }
 
+- (NSArray<NSDictionary *> *)appSpeedRows
+{
+    return @[
+        @{ @"kind": @"button", @"title": @"3× Faster",      @"action": @"appspeed", @"coeff": @(0.33) },
+        @{ @"kind": @"button", @"title": @"2× Faster",      @"action": @"appspeed", @"coeff": @(0.5) },
+        @{ @"kind": @"button", @"title": @"Normal (Stock)", @"action": @"appspeed", @"coeff": @(1.0) },
+        @{ @"kind": @"button", @"title": @"2× Slower",      @"action": @"appspeed", @"coeff": @(2.0) },
+    ];
+}
+
 - (NSArray<NSDictionary *> *)parallaxRows
 {
     return @[
@@ -17741,6 +17777,7 @@ static const NSInteger kPasscodePreviewRow = 1;
         case SectionAutomationBanners: return self.automationBannersRows;
         case SectionCallRecordingSound: return self.callRecordingSoundRows;
         case SectionHideHomeBar: return self.hideHomeBarRows;
+        case SectionAppSpeed: return self.appSpeedRows;
         case SectionParallax: return self.parallaxRows;
         case SectionAirDrop: return self.airDropRows;
         case SectionLiquidGlass: return self.liquidGlassRows;
@@ -17781,6 +17818,7 @@ static const NSInteger kPasscodePreviewRow = 1;
         @{ @"title": @"RepoTweaks",         @"icon": @"tray.and.arrow.down.fill",            @"color": [UIColor systemBlueColor],   @"section": @(SectionRepoTweaks) },
         @{ @"title": @"Powercuff",          @"icon": @"bolt.slash.fill",                     @"color": [UIColor systemOrangeColor], @"section": @(SectionPowercuff) },
         @{ @"title": @"Drag Coefficient",   @"icon": @"dial.medium.fill",                    @"color": [UIColor systemIndigoColor], @"section": @(SectionDragCoefficient) },
+        @{ @"title": @"App Speed",          @"icon": @"speedometer",                         @"color": [UIColor systemGreenColor],  @"section": @(SectionAppSpeed) },
         @{ @"title": @"Home Layout Extras", @"icon": @"square.dashed.inset.filled",          @"color": [UIColor systemPurpleColor], @"section": @(SectionLayoutExtras) },
         @{ @"title": @"Lock Screen Duration", @"icon": @"lock.rectangle.on.rectangle",       @"color": [UIColor systemIndigoColor], @"section": @(SectionLockScreenDuration) },
         @{ @"title": @"Automation Banners", @"icon": @"bell.slash.fill",      @"color": [UIColor systemOrangeColor], @"section": @(SectionAutomationBanners) },
@@ -18124,6 +18162,16 @@ static BOOL settings_is_mte_hidden_tool(NSDictionary *row)
         return @"Choose what to remove, then tap Apply. Highlights are the bright edges around the glass. It needs a respring to show, "
                @"and stays after respring and reboot until you restore it. Apps keep their glass.\n\n"
                @"Credits: Facet by huamidev, Nugget by leminlimez.";
+    }
+    if (s == SectionAppSpeed) {
+        return @"Speeds up or slows down every SpringBoard animation — opening and closing "
+               @"apps, multitasking, folders — by overriding the UIKit animation drag coefficient "
+               @"live in SpringBoard memory. Lower is faster (0.5 = 2× faster, 0.33 = 3× faster), "
+               @"1.0 is stock, higher is slower. Takes effect immediately, no respring needed. It is "
+               @"a live memory change, so a respring reverts it to stock — just tap again to "
+               @"re-apply. Run the chain at least once first so kernel access is active.\n\n"
+               @"A Cyanide-terminus custom tweak built on the RemoteCall engine (drag override "
+               @"originally from kolbicz/DarkSword-Tweaks).";
     }
     if (s == SectionHideHomeBar) {
         return @"Hides the bar at the bottom of the screen. It needs a respring to show, "
@@ -22699,6 +22747,18 @@ void cyanide_present_contact(UIViewController *host)
 
     if (indexPath.section == SectionCallRecordingSound) {
         [self confirmCallRecordingSoundSilence:indexPath.row == 0];
+        return;
+    }
+
+    if (indexPath.section == SectionAppSpeed) {
+        NSArray<NSDictionary *> *rows = [self rowsForSection:SectionAppSpeed];
+        if (indexPath.row >= (NSInteger)rows.count) return;
+        double coeff = [rows[indexPath.row][@"coeff"] doubleValue];
+        NSString *label = rows[indexPath.row][@"title"];
+        [self runOneShotTweakNamed:@"App Speed"
+                 promptsForRespring:NO
+                       successText:[NSString stringWithFormat:@"App animation speed: %@.", label]
+                              work:^BOOL{ return settings_apply_app_speed(coeff); }];
         return;
     }
 
