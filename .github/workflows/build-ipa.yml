@@ -1,0 +1,44 @@
+name: Build Cyanide IPA (sin firmar)
+
+# Compila Cyanide con el scheme oficial (scripts/build.sh), sin firmar,
+# en un runner macOS con Xcode 16. El IPA sin firmar queda como artifact
+# para descargar y firmar con Signulous / FlareStore / Sideloadly.
+
+on:
+  push:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: build-ipa-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: macos-15
+    timeout-minutes: 45
+    steps:
+      - name: Obtener repositorio
+        uses: actions/checkout@v4
+
+      - name: Versión de Xcode
+        run: |
+          xcodebuild -version
+          sw_vers
+
+      - name: Compilar IPA sin firmar
+        run: ./scripts/build.sh
+
+      - name: Mostrar salida del build
+        if: always()
+        run: ls -la build/ || true
+
+      - name: Subir IPA sin firmar
+        uses: actions/upload-artifact@v4
+        with:
+          name: Cyanide-ipa-sin-firmar
+          path: build/Cyanide-*.ipa
+          if-no-files-found: error
+          retention-days: 30
