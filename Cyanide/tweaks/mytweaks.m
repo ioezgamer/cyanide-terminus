@@ -5,11 +5,13 @@
 #import <Foundation/Foundation.h>
 #import <math.h>
 #import <string.h>
+#import <unistd.h>
 #import "mytweaks.h"
 #import "remote_objc.h"
 #import "sb_walk.h"
 #import "../TaskRop/RemoteCall.h"   // remote_read / remote_write
 #import "../LogTextView.h"          // log_user
+#import "../utils/ProcessTelemetry.h" // CyanideSystemUsageSampler (sampler seguro)
 
 // ---- Enumeracion device-safe de las paginas del Home ----
 // Molde: ds_dots_refresh_icons (darksword_tweaks.m) ->
@@ -324,4 +326,115 @@ bool mytweaks_folder_grid_in_session(int cols, int rows)
         log_user("[MYTWEAKS] carpetas: sin listLayoutProvider.\n");
     }
     return providerOK;
+}
+
+// =====================================================================
+// 6 + 7. LATIDO DEL HOME (CABasicAnimation pura sobre las capas de iconos)
+//    Enfoque confirmado: NO toca el motor cylinder.m. Agrega una animacion
+//    aditiva autoreverse infinita a _iconImageView.layer de cada icono, como
+//    el molde mytweaks_round_icons_in_session. Se revierte con un respring
+//    (respring reconstruye SpringBoard y sus capas). Aditiva => sin saltos.
+// =====================================================================
+
+// Construye una CABasicAnimation(keyPath) aditiva from->to, autoreverse, repeat
+// infinito, con easeInEaseOut. Retenida (+1) para sobrevivir entre llamadas.
+static uint64_t mt_breath_anim(const char *keyPath, double from, double to, double dur)
+{
+    uint64_t animCls = r_class("CABasicAnimation");
+    uint64_t kp = r_cfstr(keyPath);
+    uint64_t anim = (animCls && kp) ? r_msg2_main(animCls, "animationWithKeyPath:", kp, 0, 0, 0) : 0;
+    if (!r_is_objc_ptr(anim)) return 0;
+    r_msg2_main(anim, "retain", 0, 0, 0, 0);
+
+    uint64_t numCls = r_class("NSNumber");
+    uint64_t fromN = r_msg2_main_raw(r_msg2_main(numCls, "alloc", 0,0,0,0), "initWithDouble:",
+                                     &from, sizeof(from), NULL,0,NULL,0,NULL,0);
+    uint64_t toN   = r_msg2_main_raw(r_msg2_main(numCls, "alloc", 0,0,0,0), "initWithDouble:",
+                                     &to, sizeof(to), NULL,0,NULL,0,NULL,0);
+    if (r_is_objc_ptr(fromN)) r_msg2_main(anim, "setFromValue:", fromN, 0, 0, 0);
+    if (r_is_objc_ptr(toN))   r_msg2_main(anim, "setToValue:",   toN,   0, 0, 0);
+
+    r_msg2_main_raw(anim, "setDuration:", &dur, sizeof(dur), NULL,0,NULL,0,NULL,0);
+    float rc = HUGE_VALF;
+    r_msg2_main_raw(anim, "setRepeatCount:", &rc, sizeof(rc), NULL,0,NULL,0,NULL,0);
+    r_msg2_main(anim, "setAutoreverses:", 1, 0, 0, 0);
+    r_msg2_main(anim, "setAdditive:", 1, 0, 0, 0);
+
+    uint64_t tf = r_msg2_main(r_class("CAMediaTimingFunction"), "functionWithName:",
+                              r_cfstr("easeInEaseOut"), 0, 0, 0);
+    if (r_is_objc_ptr(tf)) r_msg2_main(anim, "setTimingFunction:", tf, 0, 0, 0);
+    return anim;
+}
+
+// Aplica el latido a cada _iconImageView.layer del Home (+ dock). scaleDelta y
+// opacityDelta son los deltas aditivos del pico; dur = medio periodo en seg.
+static bool mt_apply_breathing(double scaleDelta, double opacityDelta, double dur)
+{
+    static uint64_t lists[64];
+    int nLists = mt_home_list_views(lists, 64);
+    uint64_t rootView = mt_root_folder_view();
+    uint64_t dock = r_is_objc_ptr(rootView) && r_responds_main(rootView, "dockListView")
+        ? r_msg2_main(rootView, "dockListView", 0, 0, 0, 0) : 0;
+    if (r_is_objc_ptr(dock) && nLists < 64) lists[nLists++] = dock;
+    if (nLists <= 0) { log_user("[MYTWEAKS] latido: sin listas de iconos.\n"); return false; }
+
+    uint64_t scaleAnim = mt_breath_anim("transform.scale", 0.0, scaleDelta, dur);
+    uint64_t opAnim    = (opacityDelta != 0.0)
+        ? mt_breath_anim("opacity", 0.0, opacityDelta, dur) : 0;
+    if (!scaleAnim) { log_user("[MYTWEAKS] latido: no se pudo crear la animacion.\n"); return false; }
+
+    uint64_t kScale = r_cfstr("mtBreathScale");
+    uint64_t kOp    = r_cfstr("mtBreathOpacity");
+    uint64_t iconViewCls = r_class("SBIconView");
+    static uint64_t icons[256];
+    int total = 0, done = 0;
+    for (int l = 0; l < nLists; l++) {
+        int ni = sb_collect_views_main(lists[l], iconViewCls, icons, 256);
+        for (int i = 0; i < ni; i++) {
+            total++;
+            uint64_t iiv = mt_icon_image_view(icons[i]);
+            if (!iiv || !r_responds_main(iiv, "layer")) continue;
+            uint64_t layer = r_msg2_main(iiv, "layer", 0, 0, 0, 0);
+            if (!r_is_objc_ptr(layer)) continue;
+            r_msg2_main(layer, "addAnimation:forKey:", scaleAnim, kScale, 0, 0);
+            if (opAnim) r_msg2_main(layer, "addAnimation:forKey:", opAnim, kOp, 0, 0);
+            if (r_last_main_ok()) done++;
+        }
+    }
+    log_user("[MYTWEAKS] latido: %d/%d iconos animados (scale+%.3f, op%.3f, %.1fs).\n",
+             done, total, scaleDelta, opacityDelta, dur);
+    return done > 0;
+}
+
+// 6. Casa Viva: latido suave y constante.
+bool mytweaks_living_home_in_session(void)
+{
+    return mt_apply_breathing(0.030 /* +3% */, -0.06 /* -6% alpha */, 3.4 /* seg */);
+}
+
+// 7. Signos Vitales: la carga del sistema define la intensidad del latido.
+//    Muestreo local y SEGURO (host_statistics64 / host_processor_info, elegidos
+//    por no panicar con Terminus activo). CPU -> velocidad; RAM -> amplitud.
+bool mytweaks_vital_signs_in_session(void)
+{
+    double cpu = 0.0, memFrac = 0.0;
+    @autoreleasepool {
+        CyanideSystemUsageSampler *s = [CyanideSystemUsageSampler new];
+        CyanideSystemUsage u = [s sample];   // 1a lectura: haveCPU puede ser NO
+        usleep(300000);                      // 300 ms para una ventana de CPU
+        u = [s sample];                       // 2a lectura: CPU valida
+        if (u.haveCPU) cpu = u.cpuFraction;   // 0..1
+        if (cpu < 0.0) cpu = 0.0; if (cpu > 1.0) cpu = 1.0;
+        unsigned long long phys = (unsigned long long)[NSProcessInfo processInfo].physicalMemory;
+        if (phys > 0) memFrac = (double)u.usedMemoryBytes / (double)phys;
+        if (memFrac < 0.0) memFrac = 0.0; if (memFrac > 1.0) memFrac = 1.0;
+    }
+    // RAM alta -> pico mas grande; CPU alta -> periodo mas corto (late mas rapido).
+    double scaleDelta   = 0.020 + 0.060 * memFrac;   // +2%..+8%
+    double opacityDelta = -(0.04 + 0.08 * cpu);      // -4%..-12%
+    double dur          = 3.8 - 2.4 * cpu;           // 3.8s (idle) -> 1.4s (full)
+    if (dur < 1.2) dur = 1.2;
+    log_user("[MYTWEAKS] signos vitales: cpu=%.0f%% ram=%.0f%% -> dur=%.1fs scale+%.3f.\n",
+             cpu * 100.0, memFrac * 100.0, dur, scaleDelta);
+    return mt_apply_breathing(scaleDelta, opacityDelta, dur);
 }

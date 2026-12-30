@@ -17289,6 +17289,8 @@ static NSUInteger settings_tab_index_for_title(UITabBarController *tab, NSString
         @{ @"kind": @"button", @"title": @"Dock de Color Solido",        @"action": @"mytweaks-dock" },
         @{ @"kind": @"button", @"title": @"Ocultar Notificaciones del Bloqueo", @"action": @"mytweaks-hidelock" },
         @{ @"kind": @"button", @"title": @"Carpetas 4x4",                @"action": @"mytweaks-folder44" },
+        @{ @"kind": @"button", @"title": @"Casa Viva (respira)",         @"action": @"mytweaks-living" },
+        @{ @"kind": @"button", @"title": @"Signos Vitales (CPU/RAM)",    @"action": @"mytweaks-vital" },
     ];
 }
 
@@ -18595,8 +18597,8 @@ static BOOL settings_is_mte_hidden_tool(NSDictionary *row)
                @"page-zeroing idea, Cyanide port by zeroxjf.";
     }
     if (s == SectionMyTweaks) {
-        return @"Cinco cambios en vivo sobre SpringBoard. Necesitan la cadena corrida (acceso a kernel) y una sesion de SpringBoard; "
-               @"se revierten con un respring. Proba de a uno.";
+        return @"Cambios en vivo sobre SpringBoard. Necesitan la cadena corrida (acceso a kernel) y una sesion de SpringBoard; "
+               @"se revierten con un respring. Casa Viva y Signos Vitales animan los iconos en bucle. Proba de a uno.";
     }
     if (s == SectionOTA) {
         if (!daemon_catalog_ota_disable_supported() && file_access_applies()) {
@@ -21885,6 +21887,12 @@ void cyanide_present_contact(UIViewController *host)
                 } else if ([act isEqualToString:@"mytweaks-folder44"]) {
                     ok = mytweaks_folder_grid_in_session(4, 4);
                     msg = ok ? @"Carpetas puestas en 4x4. Abri una carpeta para verlo." : @"No se pudo cambiar la grilla de carpetas.";
+                } else if ([act isEqualToString:@"mytweaks-living"]) {
+                    ok = mytweaks_living_home_in_session();
+                    msg = ok ? @"Casa Viva activada: el Home respira. Respring para quitarlo." : @"No se pudo activar Casa Viva.";
+                } else if ([act isEqualToString:@"mytweaks-vital"]) {
+                    ok = mytweaks_vital_signs_in_session();
+                    msg = ok ? @"Signos Vitales aplicados: el latido refleja CPU/RAM. Respring para quitarlo." : @"No se pudo leer los signos vitales.";
                 }
             }
         } @finally {

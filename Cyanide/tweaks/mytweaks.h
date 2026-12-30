@@ -27,4 +27,12 @@ bool mytweaks_hide_lock_notifications_in_session(void);
 //    SBIconLocationFolder) y escribe el ivar listGridSize del folder.
 bool mytweaks_folder_grid_in_session(int cols, int rows);
 
+// 6. "Casa Viva": los iconos del Home respiran en bucle (CABasicAnimation
+//    aditiva autoreverse infinita sobre transform.scale + opacity).
+bool mytweaks_living_home_in_session(void);
+
+// 7. "Signos Vitales": muestrea CPU/RAM del sistema (sampler seguro) y aplica
+//    el mismo latido con intensidad/velocidad derivadas de la carga actual.
+bool mytweaks_vital_signs_in_session(void);
+
 #endif /* mytweaks_h */
