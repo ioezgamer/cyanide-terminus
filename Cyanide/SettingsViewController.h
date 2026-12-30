@@ -49,6 +49,7 @@ typedef NS_ENUM(NSInteger, SettingsSection) {
     SectionLiquidGlass,
     SectionCarrierAlias,
     SectionCylinder,
+    SectionMyTweaks,
     SectionCount,
 };
 

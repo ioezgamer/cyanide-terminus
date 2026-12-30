@@ -70,6 +70,7 @@
 #import "CylinderEffectsViewController.h"
 #import "AppPickerViewController.h"
 #import "tweaks/hide_home_bar.h"
+#import "tweaks/mytweaks.h"
 #import "tweaks/QuickLoader.h"
 #import "tweaks/RepoTweaks.h"
 #import "tweaks/sb_materials.h"
@@ -17327,6 +17328,19 @@ static NSUInteger settings_tab_index_for_title(UITabBarController *tab, NSString
     ];
 }
 
+- (NSArray<NSDictionary *> *)myTweaksRows
+{
+    return @[
+        @{ @"kind": @"button", @"title": @"Girar Inicio 180",            @"action": @"mytweaks-flip" },
+        @{ @"kind": @"button", @"title": @"Esquinas Redondas en Iconos", @"action": @"mytweaks-roundicons" },
+        @{ @"kind": @"button", @"title": @"Dock de Color Solido",        @"action": @"mytweaks-dock" },
+        @{ @"kind": @"button", @"title": @"Ocultar Notificaciones del Bloqueo", @"action": @"mytweaks-hidelock" },
+        @{ @"kind": @"button", @"title": @"Carpetas 4x4",                @"action": @"mytweaks-folder44" },
+        @{ @"kind": @"button", @"title": @"Casa Viva (respira)",         @"action": @"mytweaks-living" },
+        @{ @"kind": @"button", @"title": @"Signos Vitales (CPU/RAM)",    @"action": @"mytweaks-vital" },
+    ];
+}
+
 - (NSArray<NSDictionary *> *)parallaxRows
 {
     return @[
@@ -18202,6 +18216,7 @@ static const NSInteger kPasscodePreviewRow = 1;
         case SectionSwitcherAutoClose: return self.switcherAutoCloseRows;
         case SectionCarrierAlias: return self.carrierAliasRows;
         case SectionCylinder: return self.cylinderRows;
+        case SectionMyTweaks: return self.myTweaksRows;
         case SectionLiveWP: return self.liveWPRows;
         case SectionQuickLoader: return self.quickLoaderRows;
         case SectionRepoTweaks: return self.repoTweaksRows;
@@ -18233,6 +18248,7 @@ static const NSInteger kPasscodePreviewRow = 1;
         @{ @"title": @"Auto-Close Switcher Cards", @"icon": @"rectangle.stack.badge.minus",  @"color": [UIColor systemRedColor],    @"section": @(SectionSwitcherAutoClose) },
         @{ @"title": @"Carrier Alias",      @"icon": @"simcard.2",                           @"color": [UIColor systemGreenColor],  @"section": @(SectionCarrierAlias) },
         @{ @"title": @"Cylinder",           @"icon": @"cube.transparent",                    @"color": [UIColor systemIndigoColor], @"section": @(SectionCylinder) },
+        @{ @"title": @"Mis Tweaks",         @"icon": @"wand.and.stars",                      @"color": [UIColor systemPinkColor],   @"section": @(SectionMyTweaks) },
         @{ @"title": @"Location Simulator", @"icon": @"location.fill",                       @"color": [UIColor systemGreenColor],  @"section": @(SectionLocationSim) },
         @{ @"title": @"SnowBoard Lite",     @"icon": @"square.stack.3d.up.fill",             @"color": [UIColor systemCyanColor],   @"section": @(SectionSnowBoardLite) },
         @{ @"title": @"LiveWP",             @"icon": @"play.rectangle.fill",                 @"color": [UIColor systemPurpleColor], @"section": @(SectionLiveWP) },
@@ -18627,6 +18643,10 @@ static BOOL settings_is_mte_hidden_tool(NSDictionary *row)
                @"The respring also removes tweaks that are applied in memory, so hide the bar first and apply those afterwards.\n\n"
                @"Credits: C4ndyF1sh/ZeroCalories for the home bar target, jailbreakdotparty/dirtyZero for the "
                @"page-zeroing idea, Cyanide port by zeroxjf.");
+    }
+    if (s == SectionMyTweaks) {
+        return CyanideLocalized(@"Cambios en vivo sobre SpringBoard. Necesitan la cadena corrida (acceso a kernel) y una sesion de SpringBoard; "
+               @"se revierten con un respring. Casa Viva y Signos Vitales animan los iconos en bucle. Proba de a uno.");
     }
     if (s == SectionOTA) {
         if (!daemon_catalog_ota_disable_supported() && file_access_applies()) {
@@ -21812,6 +21832,72 @@ void cyanide_present_contact(UIViewController *host)
     }];
 }
 
+- (void)runMyTweakAction:(NSString *)action
+{
+    if (!settings_device_supported()) return;
+
+    [self presentActivityLog];
+    __block UIBackgroundTaskIdentifier bgTask = [[UIApplication sharedApplication]
+        beginBackgroundTaskWithName:@"Mis Tweaks" expirationHandler:^{ }];
+
+    __weak typeof(self) weakSelf = self;
+    NSString *act = [action copy];
+    dispatch_async(dispatch_get_global_queue(QOS_CLASS_USER_INITIATED, 0), ^{
+        __block BOOL ok = NO;
+        __block NSString *msg = @"La accion no se completo. Revisa el log.";
+        BOOL got = settings_try_claim_actions_lock("Mis Tweaks",
+                      "[MYTWEAKS] Ya hay otra accion corriendo.");
+        if (!got) {
+            if (bgTask != UIBackgroundTaskInvalid)
+                [[UIApplication sharedApplication] endBackgroundTask:bgTask];
+            settings_post_actions_complete_async(NO, @"Ya hay otra accion corriendo. Proba cuando termine.");
+            return;
+        }
+        @try {
+            if (!settings_ensure_kexploit()) {
+                msg = @"No se obtuvo acceso a kernel. Corre la cadena y proba de nuevo.";
+                return;
+            }
+            @synchronized (settings_rc_lock()) {
+                if (settings_cleanup_in_progress() || !settings_ensure_springboard_remote_call_locked()) {
+                    msg = @"No se pudo abrir la sesion de SpringBoard.";
+                    return;
+                }
+                if ([act isEqualToString:@"mytweaks-flip"]) {
+                    ok = mytweaks_flip_home_in_session();
+                    msg = ok ? @"Inicio girado 180." : @"No se pudo girar el inicio.";
+                } else if ([act isEqualToString:@"mytweaks-roundicons"]) {
+                    ok = mytweaks_round_icons_in_session(0.0);
+                    msg = ok ? @"Esquinas redondeadas aplicadas." : @"No se pudieron redondear los iconos.";
+                } else if ([act isEqualToString:@"mytweaks-dock"]) {
+                    ok = mytweaks_solid_dock_in_session(0.10, 0.10, 0.12, 1.0);
+                    msg = ok ? @"Dock con color solido." : @"No se pudo cambiar el fondo del dock.";
+                } else if ([act isEqualToString:@"mytweaks-hidelock"]) {
+                    ok = mytweaks_hide_lock_notifications_in_session();
+                    msg = ok ? @"Notificaciones del bloqueo ocultadas." : @"No se encontro la lista de notificaciones.";
+                } else if ([act isEqualToString:@"mytweaks-folder44"]) {
+                    ok = mytweaks_folder_grid_in_session(4, 4);
+                    msg = ok ? @"Carpetas puestas en 4x4. Abri una carpeta para verlo." : @"No se pudo cambiar la grilla de carpetas.";
+                } else if ([act isEqualToString:@"mytweaks-living"]) {
+                    ok = mytweaks_living_home_in_session();
+                    msg = ok ? @"Casa Viva activada: el Home respira. Respring para quitarlo." : @"No se pudo activar Casa Viva.";
+                } else if ([act isEqualToString:@"mytweaks-vital"]) {
+                    ok = mytweaks_vital_signs_in_session();
+                    msg = ok ? @"Signos Vitales aplicados: el latido refleja CPU/RAM. Respring para quitarlo." : @"No se pudo leer los signos vitales.";
+                }
+            }
+        } @finally {
+            settings_release_actions_lock();
+            if (bgTask != UIBackgroundTaskInvalid)
+                [[UIApplication sharedApplication] endBackgroundTask:bgTask];
+            dispatch_async(dispatch_get_main_queue(), ^{
+                [weakSelf reloadSectionOrAll:SectionMyTweaks];
+            });
+            settings_post_actions_complete_async(ok, msg);
+        }
+    });
+}
+
 - (void)runCallRecordingSoundSilence:(BOOL)silence
 {
     __weak typeof(self) weakSelf = self;
@@ -23074,6 +23160,13 @@ void cyanide_present_contact(UIViewController *host)
                  promptsForRespring:YES
                        successText:hide ? @"Home bar hidden. Respring to see it." : @"Respring to bring the home bar back."
                               work:^BOOL{ return settings_apply_hide_home_bar_hidden(hide); }];
+        return;
+    }
+
+    if (indexPath.section == SectionMyTweaks) {
+        NSArray<NSDictionary *> *rows = [self rowsForSection:SectionMyTweaks];
+        if (indexPath.row < (NSInteger)rows.count)
+            [self runMyTweakAction:rows[indexPath.row][@"action"]];
         return;
     }
 
