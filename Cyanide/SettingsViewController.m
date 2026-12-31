@@ -665,13 +665,13 @@ static BOOL settings_springboard_session_blocked(void)
     return !TerminusA13LegacyDevice();
 }
 NSString * const kSettingsRunNeedsRestartMessage =
-    @"Restart your device, then run again.";
+    @"Reinicia el iPhone (botones fisicos) y corre la cadena de nuevo.";
 // KASLR's freed-page scan found no usable kernel stack frames. Retrying in the
 // same boot repeats the failure; the next attempt needs a fresh boot.
 NSString * const kSettingsRunKASLRFailedMessage =
-    @"KASLR recovery failed. Restart your device, then run Terminus again.";
+    @"Fallo la recuperacion de KASLR. Reinicia el iPhone (botones fisicos) y corre la cadena de nuevo.";
 NSString * const kSettingsRunNeedsReopenMessage =
-    @"Close Cyanide and open it again, then run again.";
+    @"Cerra Prysm y volve a abrirla, despues corre la cadena de nuevo.";
 
 // Auto-retry: when On, a chain run that fails to acquire KRW re-enters itself
 // instead of reporting failure, up to the attempt cap. Each attempt is an
@@ -10940,9 +10940,9 @@ static void settings_run_actions_internal(BOOL pendingOnly, NSSet<NSString *> *r
             if (oneConnection && needsSpringBoard && (runPowercuff || resetPowercuff)) {
                 runPowercuff = NO;
                 resetPowercuff = NO;
-                [runWarnings addObject:@"Powercuff (close and reopen Cyanide, then apply it on its own)"];
-                log_user("[POWERCUFF] Powercuff can't share a run with Home Screen tweaks on iOS 27. "
-                         "Close Cyanide, open it again and apply Powercuff on its own.\n");
+                [runWarnings addObject:@"Powercuff (cerra y reabri Prysm, despues aplicalo solo)"];
+                log_user("[POWERCUFF] Powercuff no puede compartir una corrida con los tweaks de pantalla de inicio en iOS 27. "
+                         "Cerra Prysm, volve a abrirla y aplica Powercuff solo.\n");
             }
 
             BOOL hasRunWork = runPowercuff || resetPowercuff || runCarPlaySiri || needsSpringBoard || terminusSelfTest;
@@ -21881,7 +21881,12 @@ void cyanide_present_contact(UIViewController *host)
             }
             @synchronized (settings_rc_lock()) {
                 if (settings_cleanup_in_progress() || !settings_ensure_springboard_remote_call_locked()) {
-                    msg = @"No se pudo abrir la sesion de SpringBoard.";
+                    msg = @"No se pudo abrir la sesion de SpringBoard. Si ya "
+                          @"corriste la cadena, SpringBoard quedo con estado "
+                          @"residual de una sesion anterior: reinicia el iPhone "
+                          @"(botones fisicos) y reintenta. Reabrir la app no "
+                          @"alcanza. Para evitarlo: no mandes la app al fondo "
+                          @"mientras una sesion esta activa.";
                     return;
                 }
                 if ([act isEqualToString:@"mytweaks-flip"]) {

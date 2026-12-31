@@ -253,10 +253,10 @@
 - (void)showCloseOption
 {
     UIAlertController *alert = [UIAlertController
-        alertControllerWithTitle:@"Close Cyanide?"
-                         message:@"To apply more tweaks, close Cyanide and open it again. No restart is needed. Tweaks you turned on in this run stay queued; add anything else to the queue again."
+        alertControllerWithTitle:@"¿Cerrar Prysm?"
+                         message:@"Para aplicar mas tweaks, cerra Prysm y volve a abrirla. No hace falta reiniciar. Los tweaks que activaste en esta corrida quedan en cola; agrega cualquier otro a la cola de nuevo."
                   preferredStyle:UIAlertControllerStyleAlert];
-    [alert addAction:[UIAlertAction actionWithTitle:@"Close Cyanide" style:UIAlertActionStyleDefault
+    [alert addAction:[UIAlertAction actionWithTitle:@"Cerrar Prysm" style:UIAlertActionStyleDefault
                                             handler:^(UIAlertAction *action) {
         // Off the main thread and with the usual cleanup, like SIGTERM.
         dispatch_async(dispatch_get_global_queue(QOS_CLASS_USER_INITIATED, 0), ^{
