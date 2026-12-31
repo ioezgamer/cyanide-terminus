@@ -510,30 +510,30 @@ static void mt_remove_overlays(uint64_t iiv)
 // Superpone una UIView de color (RGBA) recortada a la forma del icono sobre su
 // _iconImageView. userInteractionEnabled=NO => los taps pasan. Molde del overlay
 // como subview: themer.m:941-963.
-static bool mt_tint_overlay_on_image(uint64_t iiv, double r, double g, double b, double a)
+//
+// Optimizado para el modo lote: el color (col) y el tamaño del icono (sz) se
+// calculan UNA sola vez en el llamador y se pasan aqui, en vez de por icono.
+// Los iconos de la pantalla de inicio son todos del mismo tamano y todos los
+// _iconImageView responden a layer/addSubview, asi que se evitan la creacion
+// de color, la lectura de bounds y los chequeos "responds" por icono. Eso baja
+// de ~18 a ~12 round-trips RemoteCall por icono, que es lo que bloquea el hilo
+// principal de SpringBoard mientras corre.
+static bool mt_tint_overlay_on_image(uint64_t iiv, uint64_t col, double sz)
 {
-    if (!iiv || !r_responds_main(iiv, "layer")) return false;
-    uint64_t layer = r_msg2_main(iiv, "layer", 0, 0, 0, 0);
-    if (!r_is_objc_ptr(layer)) return false;
-    struct { double x, y, w, h; } bnd = {0};
-    if (!(r_responds_main(layer, "bounds") &&
-          r_msg2_main_struct_ret(layer, "bounds", &bnd, sizeof(bnd),
-                                 NULL, 0, NULL, 0, NULL, 0, NULL, 0)) || bnd.w <= 0.0) {
-        bnd.x = 0; bnd.y = 0; bnd.w = 60; bnd.h = 60;
-    }
+    if (!iiv) return false;
+    if (sz <= 0.0) sz = 60.0;
     mt_remove_overlays(iiv);
     uint64_t ov = r_msg2_main(r_class("UIView"), "new", 0, 0, 0, 0);
     if (!r_is_objc_ptr(ov)) return false;
-    double rect[4] = { 0.0, 0.0, bnd.w, bnd.h };
+    double rect[4] = { 0.0, 0.0, sz, sz };
     r_msg2_main_raw(ov, "setFrame:", rect, sizeof(rect), NULL, 0, NULL, 0, NULL, 0);
-    uint64_t col = mt_make_color(r, g, b, a);
     if (col) r_msg2_main(ov, "setBackgroundColor:", col, 0, 0, 0);
     r_msg2_main(ov, "setUserInteractionEnabled:", 0, 0, 0, 0);
     r_msg2_main(ov, "setAutoresizingMask:", 18, 0, 0, 0);   // W|H flexibles
     r_msg2_main(ov, "setTag:", (uint64_t)MT_OVERLAY_TAG, 0, 0, 0);
     uint64_t ovl = r_msg2_main(ov, "layer", 0, 0, 0, 0);
     if (r_is_objc_ptr(ovl)) {
-        double rad = bnd.w * 0.225;
+        double rad = sz * 0.225;
         r_msg2_main_raw(ovl, "setCornerRadius:", &rad, sizeof(rad), NULL, 0, NULL, 0, NULL, 0);
         r_msg2_main(ovl, "setMasksToBounds:", 1, 0, 0, 0);
     }
@@ -541,6 +541,20 @@ static bool mt_tint_overlay_on_image(uint64_t iiv, double r, double g, double b,
     bool ok = r_last_main_ok();
     r_msg2_main(ov, "release", 0, 0, 0, 0);   // el superview lo retiene
     return ok;
+}
+
+// Lee el tamano (lado) de un _iconImageView una vez, para reusarlo en todo el
+// lote. Los iconos de inicio son uniformes, asi que una sola lectura basta.
+static double mt_icon_side(uint64_t iiv)
+{
+    if (!r_is_objc_ptr(iiv)) return 60.0;
+    uint64_t layer = r_msg2_main(iiv, "layer", 0, 0, 0, 0);
+    if (!r_is_objc_ptr(layer)) return 60.0;
+    struct { double x, y, w, h; } bnd = {0};
+    if (r_msg2_main_struct_ret(layer, "bounds", &bnd, sizeof(bnd),
+                               NULL, 0, NULL, 0, NULL, 0, NULL, 0) && bnd.w > 0.0)
+        return bnd.w;
+    return 60.0;
 }
 
 // ---------------------------------------------------------------------
@@ -636,10 +650,15 @@ bool mytweaks_icons_tint_overlay_in_session(double r, double g, double b, double
     int n = mt_all_icon_views(icons, 256);
     if (n <= 0) { log_user("[MYTWEAKS] overlay: sin iconos.\n"); return false; }
     if (a < 0) a = 0; if (a > 1) a = 1;
+    // Color y tamano una sola vez (no por icono): corta cientos de round-trips.
+    uint64_t col = mt_make_color(r, g, b, a);
+    double sz = 0.0;
     int done = 0;
     for (int i = 0; i < n; i++) {
         uint64_t iiv = mt_icon_image_view(icons[i]);
-        if (iiv && mt_tint_overlay_on_image(iiv, r, g, b, a)) done++;
+        if (!iiv) continue;
+        if (sz <= 0.0) sz = mt_icon_side(iiv);   // tamano leido del primer icono
+        if (mt_tint_overlay_on_image(iiv, col, sz)) done++;
     }
     log_user("[MYTWEAKS] overlay de tema: %d/%d iconos (rgba %.2f,%.2f,%.2f,%.2f).\n", done, n, r, g, b, a);
     return done > 0;
