@@ -17381,6 +17381,20 @@ static NSUInteger settings_tab_index_for_title(UITabBarController *tab, NSString
         @{ @"kind": @"button", @"title": @"Tema Azulado",               @"action": @"mytweaks-theme-blue" },
         @{ @"kind": @"button", @"title": @"Tema Sepia",                 @"action": @"mytweaks-theme-sepia" },
 
+        // --- Dock (no-icono) ---
+        @{ @"kind": @"button", @"title": @"Dock Flotante (sin fondo)",  @"action": @"mytweaks-dock-clear" },
+        @{ @"kind": @"button", @"title": @"Dock Semi (50%)",            @"action": @"mytweaks-dock-semi" },
+        @{ @"kind": @"button", @"title": @"Dock con Borde Blanco",      @"action": @"mytweaks-dock-border" },
+        @{ @"kind": @"button", @"title": @"Dock con Sombra",            @"action": @"mytweaks-dock-shadow" },
+        @{ @"kind": @"button", @"title": @"Dock Rojo",                  @"action": @"mytweaks-dock-red" },
+        @{ @"kind": @"button", @"title": @"Dock Azul",                  @"action": @"mytweaks-dock-blue" },
+
+        // --- Puntos de pagina (no-icono) ---
+        @{ @"kind": @"button", @"title": @"Ocultar Puntos de Pagina",   @"action": @"mytweaks-dots-hide" },
+        @{ @"kind": @"button", @"title": @"Puntos de Pagina Grandes",   @"action": @"mytweaks-dots-big" },
+        @{ @"kind": @"button", @"title": @"Puntos Blancos",             @"action": @"mytweaks-dots-white" },
+        @{ @"kind": @"button", @"title": @"Puntos Cian",                @"action": @"mytweaks-dots-cyan" },
+
         // --- Deshacer ---
         @{ @"kind": @"button", @"title": @"Restaurar Todo (sin reiniciar)", @"action": @"mytweaks-reset" },
     ];
@@ -22021,6 +22035,36 @@ void cyanide_present_contact(UIViewController *host)
                 } else if ([act isEqualToString:@"mytweaks-theme-sepia"]) {
                     ok = mytweaks_icons_tint_overlay_in_session(0.55, 0.45, 0.25, 0.35);
                     msg = ok ? @"Tema sepia aplicado. Respring para quitarlo." : @"No se pudo aplicar el tema.";
+                } else if ([act isEqualToString:@"mytweaks-dock-clear"]) {
+                    ok = mytweaks_dock_opacity_in_session(0.0);
+                    msg = ok ? @"Dock flotante (fondo invisible). Respring para volver." : @"No se pudo cambiar la opacidad del dock.";
+                } else if ([act isEqualToString:@"mytweaks-dock-semi"]) {
+                    ok = mytweaks_dock_opacity_in_session(0.5);
+                    msg = ok ? @"Dock al 50%. Respring para volver." : @"No se pudo cambiar la opacidad del dock.";
+                } else if ([act isEqualToString:@"mytweaks-dock-border"]) {
+                    ok = mytweaks_dock_border_in_session(2.0, 1.0, 1.0, 1.0, 0.85);
+                    msg = ok ? @"Dock con borde blanco. Respring para volver." : @"No se pudo poner el borde del dock.";
+                } else if ([act isEqualToString:@"mytweaks-dock-shadow"]) {
+                    ok = mytweaks_dock_shadow_in_session(0.5, 12.0);
+                    msg = ok ? @"Dock con sombra. Respring para volver." : @"No se pudo poner la sombra del dock.";
+                } else if ([act isEqualToString:@"mytweaks-dock-red"]) {
+                    ok = mytweaks_solid_dock_in_session(0.60, 0.10, 0.10, 1.0);
+                    msg = ok ? @"Dock rojo solido. Respring para volver." : @"No se pudo cambiar el dock.";
+                } else if ([act isEqualToString:@"mytweaks-dock-blue"]) {
+                    ok = mytweaks_solid_dock_in_session(0.10, 0.20, 0.60, 1.0);
+                    msg = ok ? @"Dock azul solido. Respring para volver." : @"No se pudo cambiar el dock.";
+                } else if ([act isEqualToString:@"mytweaks-dots-hide"]) {
+                    ok = mytweaks_page_dots_hide_in_session();
+                    msg = ok ? @"Puntos de pagina ocultos. Respring para volver." : @"No se hallaron los puntos.";
+                } else if ([act isEqualToString:@"mytweaks-dots-big"]) {
+                    ok = mytweaks_page_dots_scale_in_session(1.6);
+                    msg = ok ? @"Puntos de pagina mas grandes. Respring para volver." : @"No se pudieron escalar los puntos.";
+                } else if ([act isEqualToString:@"mytweaks-dots-white"]) {
+                    ok = mytweaks_page_dots_color_in_session(1.0, 1.0, 1.0, 1.0);
+                    msg = ok ? @"Puntos de pagina blancos. Respring para volver." : @"Esta version no deja tenir los puntos.";
+                } else if ([act isEqualToString:@"mytweaks-dots-cyan"]) {
+                    ok = mytweaks_page_dots_color_in_session(0.10, 0.90, 0.95, 1.0);
+                    msg = ok ? @"Puntos de pagina cian. Respring para volver." : @"Esta version no deja tenir los puntos.";
                 }
             }
         } @finally {

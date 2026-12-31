@@ -78,4 +78,16 @@ bool mytweaks_reset_all_in_session(void);
 // 23. Atenuar Todo: opacidad del icono completo (imagen + etiqueta), 0..1.
 bool mytweaks_icons_dim_in_session(double alpha);
 
+// ---- No-icono: dock y puntos de pagina ----
+// 24. Opacidad del fondo del dock (0=flotante, 1=normal).
+bool mytweaks_dock_opacity_in_session(double alpha);
+// 25. Borde de color en el fondo del dock.
+bool mytweaks_dock_border_in_session(double width, double r, double g, double b, double a);
+// 26. Sombra bajo el fondo del dock.
+bool mytweaks_dock_shadow_in_session(double opacity, double radius);
+// 27. Ocultar los puntos de pagina.
+bool mytweaks_page_dots_hide_in_session(void);
+// 28. Escalar los puntos de pagina (factor 0.3..3.0).
+bool mytweaks_page_dots_scale_in_session(double factor);
+
 #endif /* mytweaks_h */

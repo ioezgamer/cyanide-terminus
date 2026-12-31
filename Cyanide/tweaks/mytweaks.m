@@ -1111,3 +1111,100 @@ bool mytweaks_icons_dim_in_session(double alpha)
     log_user("[MYTWEAKS] atenuar todo: no aplico.\n");
     return false;
 }
+
+// =====================================================================
+// TWEAKS NO-ICONO (dock y puntos de pagina)
+// =====================================================================
+
+// Accesor compartido de los puntos de pagina.
+static uint64_t mt_page_dots_view(void)
+{
+    uint64_t rootView = mt_root_folder_view();
+    uint64_t accessory = r_is_objc_ptr(rootView) && r_responds_main(rootView, "scrollAccessoryView")
+        ? r_msg2_main(rootView, "scrollAccessoryView", 0, 0, 0, 0) : 0;
+    uint64_t dots = r_is_objc_ptr(accessory) && r_responds_main(accessory, "_pageIndicatorsView")
+        ? r_msg2_main(accessory, "_pageIndicatorsView", 0, 0, 0, 0) : 0;
+    return r_is_objc_ptr(dots) ? dots : 0;
+}
+
+// 24. Opacidad del Dock: alpha del fondo del dock (0=flotante, 1=normal).
+bool mytweaks_dock_opacity_in_session(double alpha)
+{
+    uint64_t bg = mt_dock_bg_view();
+    if (!bg) { log_user("[MYTWEAKS] dock opacidad: sin fondo de dock.\n"); return false; }
+    if (alpha < 0) alpha = 0; if (alpha > 1) alpha = 1;
+    r_msg2_main_raw(bg, "setAlpha:", &alpha, sizeof(alpha), NULL, 0, NULL, 0, NULL, 0);
+    bool ok = r_last_main_ok();
+    log_user("[MYTWEAKS] dock opacidad=%.2f ok=%d.\n", alpha, ok);
+    return ok;
+}
+
+// 25. Borde del Dock: contorno de color en el fondo del dock.
+bool mytweaks_dock_border_in_session(double width, double r, double g, double b, double a)
+{
+    uint64_t bg = mt_dock_bg_view();
+    if (!bg) { log_user("[MYTWEAKS] dock borde: sin fondo.\n"); return false; }
+    uint64_t layer = r_msg2_main(bg, "layer", 0, 0, 0, 0);
+    if (!r_is_objc_ptr(layer)) return false;
+    uint64_t col = mt_make_color(r, g, b, a);
+    uint64_t cg = col ? r_msg2_main(col, "CGColor", 0, 0, 0, 0) : 0;
+    if (width < 0) width = 0;
+    r_msg2_main_raw(layer, "setBorderWidth:", &width, sizeof(width), NULL, 0, NULL, 0, NULL, 0);
+    if (cg) r_msg2_main(layer, "setBorderColor:", cg, 0, 0, 0);
+    bool ok = r_last_main_ok();
+    log_user("[MYTWEAKS] dock borde ancho=%.1f ok=%d.\n", width, ok);
+    return ok;
+}
+
+// 26. Sombra del Dock: profundidad bajo el fondo del dock. shadowOpacity es
+//     float -> se setea por KVC (NSNumber) para no pasar FP por registro.
+bool mytweaks_dock_shadow_in_session(double opacity, double radius)
+{
+    uint64_t bg = mt_dock_bg_view();
+    if (!bg) { log_user("[MYTWEAKS] dock sombra: sin fondo.\n"); return false; }
+    uint64_t layer = r_msg2_main(bg, "layer", 0, 0, 0, 0);
+    if (!r_is_objc_ptr(layer)) return false;
+    if (opacity < 0) opacity = 0; if (opacity > 1) opacity = 1;
+    if (radius < 0) radius = 0;
+    uint64_t nOp = mt_num_from_double(opacity);
+    uint64_t nR  = mt_num_from_double(radius);
+    uint64_t nNo = mt_num_from_double(0.0);
+    uint64_t kOp = r_cfstr("shadowOpacity");
+    uint64_t kR  = r_cfstr("shadowRadius");
+    uint64_t kM  = r_cfstr("masksToBounds");
+    if (nNo && kM) r_msg2_main(layer, "setValue:forKey:", nNo, kM, 0, 0);   // ver sombra
+    if (nOp && kOp) r_msg2_main(layer, "setValue:forKey:", nOp, kOp, 0, 0);
+    if (nR && kR)  r_msg2_main(layer, "setValue:forKey:", nR, kR, 0, 0);
+    bool ok = r_last_main_ok();
+    log_user("[MYTWEAKS] dock sombra op=%.2f r=%.1f ok=%d.\n", opacity, radius, ok);
+    return ok;
+}
+
+// 27. Ocultar Puntos de Pagina (alpha 0 del _pageIndicatorsView).
+bool mytweaks_page_dots_hide_in_session(void)
+{
+    uint64_t dots = mt_page_dots_view();
+    if (!dots) { log_user("[MYTWEAKS] ocultar puntos: no hallados.\n"); return false; }
+    double z = 0.0;
+    if (r_responds_main(dots, "setAlpha:"))
+        r_msg2_main_raw(dots, "setAlpha:", &z, sizeof(z), NULL, 0, NULL, 0, NULL, 0);
+    bool ok = r_last_main_ok();
+    log_user("[MYTWEAKS] puntos ocultos ok=%d.\n", ok);
+    return ok;
+}
+
+// 28. Escalar Puntos de Pagina (transform uniforme).
+bool mytweaks_page_dots_scale_in_session(double factor)
+{
+    uint64_t dots = mt_page_dots_view();
+    if (!dots || !r_responds_main(dots, "setTransform:")) {
+        log_user("[MYTWEAKS] escalar puntos: no se puede.\n");
+        return false;
+    }
+    if (factor < 0.3) factor = 0.3; if (factor > 3.0) factor = 3.0;
+    double t[6] = { factor, 0.0, 0.0, factor, 0.0, 0.0 };
+    r_msg2_main_raw(dots, "setTransform:", t, sizeof(t), NULL, 0, NULL, 0, NULL, 0);
+    bool ok = r_last_main_ok();
+    log_user("[MYTWEAKS] puntos escala x%.2f ok=%d.\n", factor, ok);
+    return ok;
+}
