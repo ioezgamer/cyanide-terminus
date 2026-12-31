@@ -14807,7 +14807,7 @@ bool terminus_backend_install_helper_with_handoff(bool handoff)
         terminus_backend_helper_socket_path()];
     if (!executable.length || !home.length || !socketPath.length) return false;
 
-    NSString *label = @"com.zeroxjf.ios-cyanide1.terminus-helper";
+    NSString *label = @"com.ioezgamer.prysm.terminus-helper";
     NSString *plistPath = [NSString stringWithFormat:
         @"/Library/LaunchDaemons/%@.plist", label];
     NSString *logPath = [home stringByAppendingPathComponent:

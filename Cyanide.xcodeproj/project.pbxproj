@@ -304,7 +304,7 @@
 					"$(PROJECT_DIR)/Cyanide/terminus/third_party/partial/include",
 				);
 				INFOPLIST_FILE = Cyanide/Info.plist;
-				INFOPLIST_KEY_CFBundleDisplayName = "Cyanide Terminus";
+				INFOPLIST_KEY_CFBundleDisplayName = "Prysm";
 				INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents = YES;
 				INFOPLIST_KEY_UILaunchStoryboardName = LaunchScreen;
 				INFOPLIST_KEY_UIMainStoryboardFile = Main;
@@ -337,7 +337,7 @@
 					"-lcompression",
 					"-lz",
 				);
-				PRODUCT_BUNDLE_IDENTIFIER = "com.zeroxjf.ios-cyanide1";
+				PRODUCT_BUNDLE_IDENTIFIER = "com.ioezgamer.prysm";
 				PRODUCT_NAME = Cyanide;
 				PROVISIONING_PROFILE_SPECIFIER = "";
 				STRING_CATALOG_GENERATE_SYMBOLS = YES;
@@ -372,7 +372,7 @@
 					"$(PROJECT_DIR)/Cyanide/terminus/third_party/partial/include",
 				);
 				INFOPLIST_FILE = Cyanide/Info.plist;
-				INFOPLIST_KEY_CFBundleDisplayName = "Cyanide Terminus";
+				INFOPLIST_KEY_CFBundleDisplayName = "Prysm";
 				INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents = YES;
 				INFOPLIST_KEY_UILaunchStoryboardName = LaunchScreen;
 				INFOPLIST_KEY_UIMainStoryboardFile = Main;
@@ -405,7 +405,7 @@
 					"-lcompression",
 					"-lz",
 				);
-				PRODUCT_BUNDLE_IDENTIFIER = "com.zeroxjf.ios-cyanide1";
+				PRODUCT_BUNDLE_IDENTIFIER = "com.ioezgamer.prysm";
 				PRODUCT_NAME = Cyanide;
 				PROVISIONING_PROFILE_SPECIFIER = "";
 				STRING_CATALOG_GENERATE_SYMBOLS = YES;
@@ -568,7 +568,7 @@
 					"$(PROJECT_DIR)/Cyanide/terminus/third_party/partial/include",
 				);
 				INFOPLIST_FILE = Cyanide/Info.plist;
-				INFOPLIST_KEY_CFBundleDisplayName = "Cyanide Terminus";
+				INFOPLIST_KEY_CFBundleDisplayName = "Prysm";
 				INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents = YES;
 				INFOPLIST_KEY_UILaunchStoryboardName = LaunchScreen;
 				INFOPLIST_KEY_UIMainStoryboardFile = Main;
@@ -601,7 +601,7 @@
 					"-lcompression",
 					"-lz",
 				);
-				PRODUCT_BUNDLE_IDENTIFIER = "com.zeroxjf.ios-cyanide1";
+				PRODUCT_BUNDLE_IDENTIFIER = "com.ioezgamer.prysm";
 				PRODUCT_NAME = Cyanide;
 				PROVISIONING_PROFILE_SPECIFIER = "";
 				STRING_CATALOG_GENERATE_SYMBOLS = YES;
@@ -690,7 +690,7 @@
 				DEVELOPMENT_TEAM = LPYXN7JAC8;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = CyanideControls/Info.plist;
-				INFOPLIST_KEY_CFBundleDisplayName = "Cyanide Controls";
+				INFOPLIST_KEY_CFBundleDisplayName = "Prysm Controls";
 				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
@@ -698,7 +698,7 @@
 					"@executable_path/../../Frameworks",
 				);
 				MARKETING_VERSION = 2.0.10;
-				PRODUCT_BUNDLE_IDENTIFIER = "com.zeroxjf.ios-cyanide1.controls";
+				PRODUCT_BUNDLE_IDENTIFIER = "com.ioezgamer.prysm.controls";
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SKIP_INSTALL = YES;
 				SWIFT_EMIT_LOC_STRINGS = YES;
@@ -717,7 +717,7 @@
 				DEVELOPMENT_TEAM = LPYXN7JAC8;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = CyanideControls/Info.plist;
-				INFOPLIST_KEY_CFBundleDisplayName = "Cyanide Controls";
+				INFOPLIST_KEY_CFBundleDisplayName = "Prysm Controls";
 				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
@@ -725,7 +725,7 @@
 					"@executable_path/../../Frameworks",
 				);
 				MARKETING_VERSION = 2.0.10;
-				PRODUCT_BUNDLE_IDENTIFIER = "com.zeroxjf.ios-cyanide1.controls";
+				PRODUCT_BUNDLE_IDENTIFIER = "com.ioezgamer.prysm.controls";
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SKIP_INSTALL = YES;
 				SWIFT_EMIT_LOC_STRINGS = YES;
@@ -744,7 +744,7 @@
 				DEVELOPMENT_TEAM = LPYXN7JAC8;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = CyanideControls/Info.plist;
-				INFOPLIST_KEY_CFBundleDisplayName = "Cyanide Controls";
+				INFOPLIST_KEY_CFBundleDisplayName = "Prysm Controls";
 				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
@@ -752,7 +752,7 @@
 					"@executable_path/../../Frameworks",
 				);
 				MARKETING_VERSION = 2.0.10;
-				PRODUCT_BUNDLE_IDENTIFIER = "com.zeroxjf.ios-cyanide1.controls";
+				PRODUCT_BUNDLE_IDENTIFIER = "com.ioezgamer.prysm.controls";
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SKIP_INSTALL = YES;
 				SWIFT_EMIT_LOC_STRINGS = YES;
