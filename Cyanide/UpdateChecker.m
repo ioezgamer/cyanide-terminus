@@ -6,9 +6,9 @@
 #import "UpdateChecker.h"
 #import "LogTextView.h"   // mirror printf into the chain log
 
-static NSString * const kReleasesAPI             = @"https://api.github.com/repos/kolbicz/Cyanide-terminus/releases?per_page=20";
+static NSString * const kReleasesAPI             = @"https://api.github.com/repos/ioezgamer/cyanide-terminus/releases?per_page=20";
 // Opened instead of the feed's html_url when that isn't an https github.com link.
-static NSString * const kReleasesPage            = @"https://github.com/kolbicz/Cyanide-terminus/releases";
+static NSString * const kReleasesPage            = @"https://github.com/ioezgamer/cyanide-terminus/releases";
 static NSString * const kUpdateSkippedVersionKey = @"installer.update.skippedVersion";
 static NSString * const kUpdateSnoozeUntilKey    = @"installer.update.snoozeUntil";
 static NSString * const kUpdateLastCheckAtKey    = @"installer.update.lastCheckAt";
@@ -372,7 +372,7 @@ static NSString *update_http_failure(NSURLResponse *response)
     while (top.presentedViewController) top = top.presentedViewController;
 
     NSMutableString *message = [NSMutableString string];
-    [message appendFormat:@"A new release of Cyanide is available.\n\nLatest: %@\nInstalled: %@",
+    [message appendFormat:@"A new release of Prysm is available.\n\nLatest: %@\nInstalled: %@",
                           latest, current];
 
     NSString *trimmed = [notes stringByTrimmingCharactersInSet:

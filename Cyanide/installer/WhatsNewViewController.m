@@ -50,7 +50,7 @@ static NSString * const kSeenKey = @"WhatsNewSeen";
 
     UILabel *version = [[UILabel alloc] init];
     NSString *number = [self.version hasPrefix:@"v"] ? [self.version substringFromIndex:1] : self.version;
-    version.text = [NSString stringWithFormat:@"Cyanide %@", number];
+    version.text = [NSString stringWithFormat:@"Prysm %@", number];
     version.font = [UIFont systemFontOfSize:17.0];
     version.textColor = UIColor.secondaryLabelColor;
 

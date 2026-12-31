@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<array>
+	<dict>
+		<key>version</key>
+		<string>2.0.10</string>
+		<key>date</key>
+		<string>2026-12-31</string>
+		<key>changes</key>
+		<array>
+			<string>Prysm es tu build propio, basado en Cyanide Terminus (AGPL v3): nombre, icono y bundle id propios. Se instala al lado de la app original.</string>
+			<string>18 tweaks propios mas 3 efectos Cylinder en la seccion Mis Tweaks (vidrio liquido, temas de iconos, barra, extras).</string>
+			<string>El chequeo de actualizaciones ahora mira TU repo, no el de upstream: Prysm no te vuelve a avisar de releases ajenos.</string>
+			<string>Guia de recuperacion de sesion en español: si SpringBoard queda con estado residual ("unrecognized pre-existing exception actions"), reinicia el iPhone con los botones fisicos; reabrir la app no alcanza.</string>
+			<string>Para evitar ese estado: abri Prysm, corre la cadena, aplica el tweak y no mandes la app al fondo mientras una sesion esta activa.</string>
+			<string>Base Beta 8: iOS 27.0 a 27.2.1. No actualices a iOS 27.3 (Apple cerro el agujero y el nucleo no arranca ahi).</string>
+			<string>Sigue siendo beta: una corrida de tweaks puede reiniciar el equipo. Respalda lo importante antes.</string>
+			<string>Creditos originales y licencia AGPL preservados: este proyecto es un fork de Cyanide Terminus (kolbicz / zeroxjf).</string>
+		</array>
+	</dict>
+</array>
+</plist>
