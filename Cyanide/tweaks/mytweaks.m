@@ -12,6 +12,10 @@
 #import "sb_walk.h"
 #import "../TaskRop/RemoteCall.h"   // remote_read / remote_write
 #import "../LogTextView.h"          // log_user
+
+// Respiro para SpringBoard entre iconos (definido mas abajo). Se usa en
+// funciones que aparecen antes de su definicion, por eso se declara aqui.
+static void mt_breathe(int processed);
 #import "../utils/ProcessTelemetry.h" // CyanideSystemUsageSampler (sampler seguro)
 
 // ---- Enumeracion device-safe de las paginas del Home ----
@@ -114,6 +118,7 @@ bool mytweaks_round_icons_in_session(double radius)
         int ni = sb_collect_views_main(lists[l], iconViewCls, icons, 256);
         for (int i = 0; i < ni; i++) {
             total++;
+            mt_breathe(total);
             uint64_t iiv = mt_icon_image_view(icons[i]);
             if (!iiv || !r_responds_main(iiv, "layer")) continue;
             uint64_t layer = r_msg2_main(iiv, "layer", 0, 0, 0, 0);
@@ -393,6 +398,7 @@ static bool mt_apply_breathing(double scaleDelta, double opacityDelta, double du
         int ni = sb_collect_views_main(lists[l], iconViewCls, icons, 256);
         for (int i = 0; i < ni; i++) {
             total++;
+            mt_breathe(total);
             uint64_t iiv = mt_icon_image_view(icons[i]);
             if (!iiv || !r_responds_main(iiv, "layer")) continue;
             uint64_t layer = r_msg2_main(iiv, "layer", 0, 0, 0, 0);
@@ -490,6 +496,22 @@ static int mt_all_icon_views(uint64_t *out, int cap)
     for (int l = 0; l < nLists && total < cap; l++)
         total += sb_collect_views_main(lists[l], cls, out + total, cap - total);
     return total;
+}
+
+// Respiro para SpringBoard: cada MT_BREATHE_EVERY iconos devuelve el hilo
+// principal ~un frame para que la UI responda (ir al home, scrollear) mientras
+// el tweak aplica progresivamente, en vez de retener SpringBoard hasta el final.
+// El pump del motor solo cede el run loop cuando la cola de comandos esta
+// inactiva; un loop de comandos pegados nunca la deja inactiva, por eso cedemos
+// explicitamente, como darksword_tweaks.m:2252 / carplay_siri.m:110. Compromiso:
+// entre respiros SpringBoard puede cambiar; si navegas fuerte justo mientras
+// aplica, hay un riesgo bajo de respring (recuperable). Sin esto queda 100%
+// bloqueado hasta terminar.
+#define MT_BREATHE_EVERY 8
+static void mt_breathe(int processed)
+{
+    if (processed > 0 && (processed % MT_BREATHE_EVERY) == 0)
+        remote_call_run_main_loop(16);   // ~1 frame a SpringBoard
 }
 
 // Quita overlays de tema que hayamos puesto antes (idempotencia al re-aplicar).
@@ -620,6 +642,7 @@ bool mytweaks_glass_folders_tint_in_session(double r, double g, double b, double
     uint64_t folderCls = r_class("SBFolderIconImageView"), matCls = r_class("MTMaterialView");
     int folders = 0, done = 0;
     for (int i = 0; i < n; i++) {
+        mt_breathe(i);
         uint64_t image = r_ivar_value(icons[i], "_iconImageView");
         if (!r_is_objc_ptr(image) || !(folderCls && (r_msg2_main(image, "isKindOfClass:", folderCls, 0, 0, 0) & 0xff)))
             continue;
@@ -655,6 +678,7 @@ bool mytweaks_icons_tint_overlay_in_session(double r, double g, double b, double
     double sz = 0.0;
     int done = 0;
     for (int i = 0; i < n; i++) {
+        mt_breathe(i);
         uint64_t iiv = mt_icon_image_view(icons[i]);
         if (!iiv) continue;
         if (sz <= 0.0) sz = mt_icon_side(iiv);   // tamano leido del primer icono
@@ -674,6 +698,7 @@ bool mytweaks_icons_frame_in_session(double width, double r, double g, double b,
     uint64_t cg = col ? r_msg2_main(col, "CGColor", 0, 0, 0, 0) : 0;
     int done = 0;
     for (int i = 0; i < n; i++) {
+        mt_breathe(i);
         uint64_t iiv = mt_icon_image_view(icons[i]);
         if (!iiv || !r_responds_main(iiv, "layer")) continue;
         uint64_t layer = r_msg2_main(iiv, "layer", 0, 0, 0, 0);
@@ -705,6 +730,7 @@ bool mytweaks_icons_ghost_in_session(double opacity)
     if (opacity < 0) opacity = 0; if (opacity > 1) opacity = 1;
     int done = 0;
     for (int i = 0; i < n; i++) {
+        mt_breathe(i);
         uint64_t iiv = mt_icon_image_view(icons[i]);
         if (!iiv || !r_responds_main(iiv, "setAlpha:")) continue;
         r_msg2_main_raw(iiv, "setAlpha:", &opacity, sizeof(opacity), NULL, 0, NULL, 0, NULL, 0);
@@ -772,6 +798,7 @@ bool mytweaks_zen_mode_in_session(double dim)
     if (dim < 0) dim = 0; if (dim > 1) dim = 1;
     int done = 0;
     for (int i = 0; i < n; i++) {
+        mt_breathe(i);
         if (r_responds_main(icons[i], "setLabelHidden:")) {
             r_msg2_main(icons[i], "setLabelHidden:", 1, 0, 0, 0);
             if (r_responds_main(icons[i], "_updateLabel"))
@@ -795,6 +822,7 @@ bool mytweaks_scatter_in_session(double angAmp, double transAmp)
     if (n <= 0) { log_user("[MYTWEAKS] dispersion: sin iconos.\n"); return false; }
     int done = 0;
     for (int i = 0; i < n; i++) {
+        mt_breathe(i);
         if (!r_responds_main(icons[i], "setTransform:")) continue;
         double ang = ((double)arc4random_uniform(2001) / 1000.0 - 1.0) * angAmp;
         double tx  = ((double)arc4random_uniform(2001) / 1000.0 - 1.0) * transAmp;
