@@ -35,4 +35,34 @@ bool mytweaks_living_home_in_session(void);
 //    el mismo latido con intensidad/velocidad derivadas de la carga actual.
 bool mytweaks_vital_signs_in_session(void);
 
+// ---- Tanda Beta 8 ----
+
+// Vidrio liquido.
+// 8. Cambia la receta del cristal del dock (true=dockLight, false=dockDark).
+bool mytweaks_glass_recipe_swap_in_session(bool forceLight);
+// 9. Tiñe el cristal vivo del dock sin aplanarlo (RGBA 0..1, alpha baja).
+bool mytweaks_glass_dock_tint_in_session(double r, double g, double b, double a);
+// 10. Tiñe el material de fondo de cada carpeta (RGBA 0..1).
+bool mytweaks_glass_folders_tint_in_session(double r, double g, double b, double a);
+
+// Temas de iconos (procedurales).
+// 11/12. Overlay de color recortado sobre cada icono (Oscuro / Monocromo).
+bool mytweaks_icons_tint_overlay_in_session(double r, double g, double b, double a);
+// 13. Borde + radio uniforme en cada icono.
+bool mytweaks_icons_frame_in_session(double width, double r, double g, double b, double a, double radius);
+// 14. Opacidad fija de cada icono (0..1).
+bool mytweaks_icons_ghost_in_session(double opacity);
+
+// Barra.
+// 15. Radio de las esquinas del fondo del dock.
+bool mytweaks_dock_corner_radius_in_session(double radius);
+// 16. Color de los puntos de pagina (experimental).
+bool mytweaks_page_dots_color_in_session(double r, double g, double b, double a);
+
+// Extras.
+// 17. Modo Zen: oculta todas las etiquetas y atenua los iconos (dim 0..1).
+bool mytweaks_zen_mode_in_session(double dim);
+// 18. Dispersion aleatoria: rotacion+traslacion sutil por icono.
+bool mytweaks_scatter_in_session(double angAmp, double transAmp);
+
 #endif /* mytweaks_h */

@@ -17338,6 +17338,27 @@ static NSUInteger settings_tab_index_for_title(UITabBarController *tab, NSString
         @{ @"kind": @"button", @"title": @"Carpetas 4x4",                @"action": @"mytweaks-folder44" },
         @{ @"kind": @"button", @"title": @"Casa Viva (respira)",         @"action": @"mytweaks-living" },
         @{ @"kind": @"button", @"title": @"Signos Vitales (CPU/RAM)",    @"action": @"mytweaks-vital" },
+
+        // --- Vidrio liquido ---
+        @{ @"kind": @"button", @"title": @"Cristal Vibrante del Dock",   @"action": @"mytweaks-glass-light" },
+        @{ @"kind": @"button", @"title": @"Cristal Oscuro del Dock",     @"action": @"mytweaks-glass-dark" },
+        @{ @"kind": @"button", @"title": @"Vidrio Liquido Pro (dock azulado)", @"action": @"mytweaks-glass-tint" },
+        @{ @"kind": @"button", @"title": @"Vidrio en Carpetas (azulado)", @"action": @"mytweaks-glass-folders" },
+
+        // --- Temas de iconos ---
+        @{ @"kind": @"button", @"title": @"Tema Oscuro de Iconos",       @"action": @"mytweaks-icons-dark" },
+        @{ @"kind": @"button", @"title": @"Tema Monocromo",              @"action": @"mytweaks-icons-mono" },
+        @{ @"kind": @"button", @"title": @"Marco Uniforme de Iconos",    @"action": @"mytweaks-icons-frame" },
+        @{ @"kind": @"button", @"title": @"Iconos Fantasma",             @"action": @"mytweaks-icons-ghost" },
+
+        // --- Barra ---
+        @{ @"kind": @"button", @"title": @"Dock Mas Redondo",            @"action": @"mytweaks-dock-round" },
+        @{ @"kind": @"button", @"title": @"Dock Mas Cuadrado",           @"action": @"mytweaks-dock-square" },
+        @{ @"kind": @"button", @"title": @"Puntos de Pagina de Color (experimental)", @"action": @"mytweaks-dots-color" },
+
+        // --- Extras ---
+        @{ @"kind": @"button", @"title": @"Modo Zen (sin etiquetas)",    @"action": @"mytweaks-zen" },
+        @{ @"kind": @"button", @"title": @"Dispersion Aleatoria",        @"action": @"mytweaks-scatter" },
     ];
 }
 
@@ -21884,6 +21905,45 @@ void cyanide_present_contact(UIViewController *host)
                 } else if ([act isEqualToString:@"mytweaks-vital"]) {
                     ok = mytweaks_vital_signs_in_session();
                     msg = ok ? @"Signos Vitales aplicados: el latido refleja CPU/RAM. Respring para quitarlo." : @"No se pudo leer los signos vitales.";
+                } else if ([act isEqualToString:@"mytweaks-glass-light"]) {
+                    ok = mytweaks_glass_recipe_swap_in_session(true);
+                    msg = ok ? @"Cristal del dock mas claro/vibrante. Respring para volver." : @"No se pudo cambiar la receta del cristal.";
+                } else if ([act isEqualToString:@"mytweaks-glass-dark"]) {
+                    ok = mytweaks_glass_recipe_swap_in_session(false);
+                    msg = ok ? @"Cristal del dock mas oscuro. Respring para volver." : @"No se pudo cambiar la receta del cristal.";
+                } else if ([act isEqualToString:@"mytweaks-glass-tint"]) {
+                    ok = mytweaks_glass_dock_tint_in_session(0.20, 0.45, 0.95, 0.22);
+                    msg = ok ? @"Vidrio del dock con lavado azulado (conserva el blur). Respring para quitarlo." : @"No se pudo tenir el vidrio del dock.";
+                } else if ([act isEqualToString:@"mytweaks-glass-folders"]) {
+                    ok = mytweaks_glass_folders_tint_in_session(0.20, 0.45, 0.95, 0.28);
+                    msg = ok ? @"Carpetas con vidrio azulado. Respring para quitarlo." : @"No se hallaron carpetas con vidrio para tenir.";
+                } else if ([act isEqualToString:@"mytweaks-icons-dark"]) {
+                    ok = mytweaks_icons_tint_overlay_in_session(0.0, 0.0, 0.0, 0.40);
+                    msg = ok ? @"Tema oscuro aplicado a los iconos. Respring para quitarlo." : @"No se pudo oscurecer los iconos.";
+                } else if ([act isEqualToString:@"mytweaks-icons-mono"]) {
+                    ok = mytweaks_icons_tint_overlay_in_session(0.50, 0.50, 0.52, 0.45);
+                    msg = ok ? @"Tema monocromo (aproximado) aplicado. Respring para quitarlo." : @"No se pudo aplicar el monocromo.";
+                } else if ([act isEqualToString:@"mytweaks-icons-frame"]) {
+                    ok = mytweaks_icons_frame_in_session(2.0, 1.0, 1.0, 1.0, 0.9, 0.0);
+                    msg = ok ? @"Marco blanco uniforme en los iconos. Respring para quitarlo." : @"No se pudo poner el marco.";
+                } else if ([act isEqualToString:@"mytweaks-icons-ghost"]) {
+                    ok = mytweaks_icons_ghost_in_session(0.65);
+                    msg = ok ? @"Iconos semitransparentes. Respring para volver." : @"No se pudo aplicar el efecto fantasma.";
+                } else if ([act isEqualToString:@"mytweaks-dock-round"]) {
+                    ok = mytweaks_dock_corner_radius_in_session(44.0);
+                    msg = ok ? @"Dock mas redondo. Respring para volver." : @"No se pudo cambiar el radio del dock.";
+                } else if ([act isEqualToString:@"mytweaks-dock-square"]) {
+                    ok = mytweaks_dock_corner_radius_in_session(8.0);
+                    msg = ok ? @"Dock mas cuadrado. Respring para volver." : @"No se pudo cambiar el radio del dock.";
+                } else if ([act isEqualToString:@"mytweaks-dots-color"]) {
+                    ok = mytweaks_page_dots_color_in_session(1.0, 0.30, 0.55, 1.0);
+                    msg = ok ? @"Puntos de pagina tenidos. Respring para volver." : @"Esta version no deja tenir los puntos (nada cambiado).";
+                } else if ([act isEqualToString:@"mytweaks-zen"]) {
+                    ok = mytweaks_zen_mode_in_session(0.9);
+                    msg = ok ? @"Modo Zen: iconos sin etiquetas y atenuados. Respring para volver." : @"No se pudo activar el Modo Zen.";
+                } else if ([act isEqualToString:@"mytweaks-scatter"]) {
+                    ok = mytweaks_scatter_in_session(0.06, 4.0);
+                    msg = ok ? @"Iconos dispersados sutilmente. Respring para volver." : @"No se pudo dispersar los iconos.";
                 }
             }
         } @finally {

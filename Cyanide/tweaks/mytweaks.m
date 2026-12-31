@@ -5,6 +5,7 @@
 #import <Foundation/Foundation.h>
 #import <math.h>
 #import <string.h>
+#import <stdlib.h>
 #import <unistd.h>
 #import "mytweaks.h"
 #import "remote_objc.h"
@@ -437,4 +438,353 @@ bool mytweaks_vital_signs_in_session(void)
     log_user("[MYTWEAKS] signos vitales: cpu=%.0f%% ram=%.0f%% -> dur=%.1fs scale+%.3f.\n",
              cpu * 100.0, memFrac * 100.0, dur, scaleDelta);
     return mt_apply_breathing(scaleDelta, opacityDelta, dur);
+}
+
+// #####################################################################
+// #   TANDA BETA 8: VIDRIO LIQUIDO + TEMAS DE ICONOS + BARRA + EXTRAS  #
+// #   Todas one-shot en vivo, revierten con un respring. Grounded en   #
+// #   sb_materials.m / themer.m / sbcustomizer.m / nicebarlite.m /     #
+// #   darksword_tweaks.m (ver comentarios por funcion).                #
+// #####################################################################
+
+#define MT_OVERLAY_TAG 0x6D746F76   // 'mtov' - marca de los overlays de tema
+
+static void mt_cfrelease(uint64_t cf)
+{
+    if (cf) r_dlsym_call(R_TIMEOUT, "CFRelease", cf, 0, 0, 0, 0, 0, 0, 0);
+}
+
+// backgroundView del dock (cualquier clase). 0 si no hay.
+static uint64_t mt_dock_bg_view(void)
+{
+    uint64_t rootView = mt_root_folder_view();
+    uint64_t dock = r_is_objc_ptr(rootView) && r_responds_main(rootView, "dockView")
+        ? r_msg2_main(rootView, "dockView", 0, 0, 0, 0) : 0;
+    uint64_t bg = r_is_objc_ptr(dock) && r_responds_main(dock, "backgroundView")
+        ? r_msg2_main(dock, "backgroundView", 0, 0, 0, 0) : 0;
+    return r_is_objc_ptr(bg) ? bg : 0;
+}
+
+// backgroundView del dock sólo si es MTMaterialView (para tocar el vidrio).
+// Molde: sbmat_dock_material_view (sb_materials.m:277-285).
+static uint64_t mt_dock_material_view(void)
+{
+    uint64_t bg = mt_dock_bg_view();
+    if (!bg) return 0;
+    uint64_t mt = r_class("MTMaterialView");
+    if (mt && !(r_msg2_main(bg, "isKindOfClass:", mt, 0, 0, 0) & 0xff)) return 0;
+    return bg;
+}
+
+// Todas las SBIconView del Home + dock, en out[]. Devuelve cuántas.
+static int mt_all_icon_views(uint64_t *out, int cap)
+{
+    static uint64_t lists[64];
+    int nLists = mt_home_list_views(lists, 64);
+    uint64_t rootView = mt_root_folder_view();
+    uint64_t dock = r_is_objc_ptr(rootView) && r_responds_main(rootView, "dockListView")
+        ? r_msg2_main(rootView, "dockListView", 0, 0, 0, 0) : 0;
+    if (r_is_objc_ptr(dock) && nLists < 64) lists[nLists++] = dock;
+    uint64_t cls = r_class("SBIconView");
+    int total = 0;
+    for (int l = 0; l < nLists && total < cap; l++)
+        total += sb_collect_views_main(lists[l], cls, out + total, cap - total);
+    return total;
+}
+
+// Quita overlays de tema que hayamos puesto antes (idempotencia al re-aplicar).
+static void mt_remove_overlays(uint64_t iiv)
+{
+    if (!r_is_objc_ptr(iiv) || !r_responds_main(iiv, "subviews")) return;
+    uint64_t subs = r_msg2_main_retained(iiv, "subviews");
+    if (!r_is_objc_ptr(subs)) return;
+    static uint64_t arr[64];
+    int n = r_array_items_of_class(subs, 0, arr, 64);
+    for (int i = 0; i < n; i++) {
+        if (r_msg2_main(arr[i], "tag", 0, 0, 0, 0) == (uint64_t)MT_OVERLAY_TAG)
+            r_msg2_main(arr[i], "removeFromSuperview", 0, 0, 0, 0);
+    }
+    r_release(subs);
+}
+
+// Superpone una UIView de color (RGBA) recortada a la forma del icono sobre su
+// _iconImageView. userInteractionEnabled=NO => los taps pasan. Molde del overlay
+// como subview: themer.m:941-963.
+static bool mt_tint_overlay_on_image(uint64_t iiv, double r, double g, double b, double a)
+{
+    if (!iiv || !r_responds_main(iiv, "layer")) return false;
+    uint64_t layer = r_msg2_main(iiv, "layer", 0, 0, 0, 0);
+    if (!r_is_objc_ptr(layer)) return false;
+    struct { double x, y, w, h; } bnd = {0};
+    if (!(r_responds_main(layer, "bounds") &&
+          r_msg2_main_struct_ret(layer, "bounds", &bnd, sizeof(bnd),
+                                 NULL, 0, NULL, 0, NULL, 0, NULL, 0)) || bnd.w <= 0.0) {
+        bnd.x = 0; bnd.y = 0; bnd.w = 60; bnd.h = 60;
+    }
+    mt_remove_overlays(iiv);
+    uint64_t ov = r_msg2_main(r_class("UIView"), "new", 0, 0, 0, 0);
+    if (!r_is_objc_ptr(ov)) return false;
+    double rect[4] = { 0.0, 0.0, bnd.w, bnd.h };
+    r_msg2_main_raw(ov, "setFrame:", rect, sizeof(rect), NULL, 0, NULL, 0, NULL, 0);
+    uint64_t col = mt_make_color(r, g, b, a);
+    if (col) r_msg2_main(ov, "setBackgroundColor:", col, 0, 0, 0);
+    r_msg2_main(ov, "setUserInteractionEnabled:", 0, 0, 0, 0);
+    r_msg2_main(ov, "setAutoresizingMask:", 18, 0, 0, 0);   // W|H flexibles
+    r_msg2_main(ov, "setTag:", (uint64_t)MT_OVERLAY_TAG, 0, 0, 0);
+    uint64_t ovl = r_msg2_main(ov, "layer", 0, 0, 0, 0);
+    if (r_is_objc_ptr(ovl)) {
+        double rad = bnd.w * 0.225;
+        r_msg2_main_raw(ovl, "setCornerRadius:", &rad, sizeof(rad), NULL, 0, NULL, 0, NULL, 0);
+        r_msg2_main(ovl, "setMasksToBounds:", 1, 0, 0, 0);
+    }
+    r_msg2_main(iiv, "addSubview:", ov, 0, 0, 0);
+    bool ok = r_last_main_ok();
+    r_msg2_main(ov, "release", 0, 0, 0, 0);   // el superview lo retiene
+    return ok;
+}
+
+// ---------------------------------------------------------------------
+// VIDRIO LIQUIDO
+// ---------------------------------------------------------------------
+
+// 8. Cristal Vibrante del Dock: swap de receta dockLight<->dockDark en vivo.
+//    Molde exacto del reload: sb_materials.m:303-325.
+bool mytweaks_glass_recipe_swap_in_session(bool forceLight)
+{
+    uint64_t mv = mt_dock_material_view();
+    if (!mv) { log_user("[MYTWEAKS] receta: el dock no usa MTMaterialView.\n"); return false; }
+    uint64_t layer = r_msg2_main(mv, "layer", 0, 0, 0, 0);
+    if (!r_is_objc_ptr(layer) || !r_responds_main(layer, "setRecipeName:")) {
+        log_user("[MYTWEAKS] receta: la capa no acepta setRecipeName:.\n"); return false;
+    }
+    uint64_t str = r_cfstr(forceLight ? "dockLight" : "dockDark");
+    r_msg2_main(layer, "setRecipeName:", str, 0, 0, 0);
+    if (r_responds_main(layer, "_updateForChangeInRecipeAndConfiguration"))
+        r_msg2_main(layer, "_updateForChangeInRecipeAndConfiguration", 0, 0, 0, 0);
+    double one = 1.0;
+    if (r_responds_main(mv, "setWeighting:"))
+        r_msg2_main_raw(mv, "setWeighting:", &one, sizeof(one), NULL, 0, NULL, 0, NULL, 0);
+    if (r_responds_main(layer, "setWeighting:"))
+        r_msg2_main_raw(layer, "setWeighting:", &one, sizeof(one), NULL, 0, NULL, 0, NULL, 0);
+    if (r_responds_main(layer, "_setNeedsConfiguring"))
+        r_msg2_main(layer, "_setNeedsConfiguring", 0, 0, 0, 0);
+    r_msg2_main(layer, "layoutIfNeeded", 0, 0, 0, 0);
+    bool ok = r_last_main_ok();
+    mt_cfrelease(str);
+    log_user("[MYTWEAKS] receta dock -> %s ok=%d.\n", forceLight ? "dockLight" : "dockDark", ok);
+    return ok;
+}
+
+// 9. Vidrio Liquido Pro: tiñe el cristal vivo del dock sin aplanarlo.
+//    Molde: setBackgroundColor: sobre la MTMaterialLayer (sb_materials.m:329).
+bool mytweaks_glass_dock_tint_in_session(double r, double g, double b, double a)
+{
+    uint64_t mv = mt_dock_material_view();
+    if (!mv) { log_user("[MYTWEAKS] vidrio dock: sin MTMaterialView.\n"); return false; }
+    uint64_t layer = r_msg2_main(mv, "layer", 0, 0, 0, 0);
+    if (!r_is_objc_ptr(layer)) return false;
+    uint64_t col = mt_make_color(r, g, b, a);
+    uint64_t cg = col ? r_msg2_main(col, "CGColor", 0, 0, 0, 0) : 0;
+    if (cg) r_msg2_main(layer, "setBackgroundColor:", cg, 0, 0, 0);
+    if (r_responds_main(layer, "_setNeedsConfiguring"))
+        r_msg2_main(layer, "_setNeedsConfiguring", 0, 0, 0, 0);
+    r_msg2_main(layer, "layoutIfNeeded", 0, 0, 0, 0);
+    bool ok = r_last_main_ok();
+    log_user("[MYTWEAKS] vidrio dock tenido ok=%d.\n", ok);
+    return ok;
+}
+
+// 10. Vidrio en Carpetas: mismo tinte en el material de fondo de cada carpeta.
+//     Molde del walk de carpetas: sb_materials.m:362-395.
+bool mytweaks_glass_folders_tint_in_session(double r, double g, double b, double a)
+{
+    static uint64_t icons[256];
+    int n = mt_all_icon_views(icons, 256);
+    if (n <= 0) { log_user("[MYTWEAKS] vidrio carpetas: sin iconos.\n"); return false; }
+    uint64_t col = mt_make_color(r, g, b, a);
+    uint64_t cg = col ? r_msg2_main(col, "CGColor", 0, 0, 0, 0) : 0;
+    uint64_t folderCls = r_class("SBFolderIconImageView"), matCls = r_class("MTMaterialView");
+    int folders = 0, done = 0;
+    for (int i = 0; i < n; i++) {
+        uint64_t image = r_ivar_value(icons[i], "_iconImageView");
+        if (!r_is_objc_ptr(image) || !(folderCls && (r_msg2_main(image, "isKindOfClass:", folderCls, 0, 0, 0) & 0xff)))
+            continue;
+        folders++;
+        uint64_t bg = r_ivar_value(image, "_backgroundView");
+        if (!r_is_objc_ptr(bg) || !(matCls && (r_msg2_main(bg, "isKindOfClass:", matCls, 0, 0, 0) & 0xff)))
+            continue;
+        uint64_t layer = r_msg2_main(bg, "layer", 0, 0, 0, 0);
+        if (!r_is_objc_ptr(layer)) continue;
+        if (cg) r_msg2_main(layer, "setBackgroundColor:", cg, 0, 0, 0);
+        if (r_responds_main(layer, "_setNeedsConfiguring"))
+            r_msg2_main(layer, "_setNeedsConfiguring", 0, 0, 0, 0);
+        r_msg2_main(layer, "layoutIfNeeded", 0, 0, 0, 0);
+        if (r_last_main_ok()) done++;
+    }
+    log_user("[MYTWEAKS] vidrio carpetas: %d tenidas de %d carpetas (%d iconos).\n", done, folders, n);
+    return done > 0;
+}
+
+// ---------------------------------------------------------------------
+// TEMAS DE ICONOS (procedurales, sin pack externo)
+// ---------------------------------------------------------------------
+
+// 11+12. Overlay de color sobre cada icono. Oscuro: negro; Monocromo: gris.
+bool mytweaks_icons_tint_overlay_in_session(double r, double g, double b, double a)
+{
+    static uint64_t icons[256];
+    int n = mt_all_icon_views(icons, 256);
+    if (n <= 0) { log_user("[MYTWEAKS] overlay: sin iconos.\n"); return false; }
+    if (a < 0) a = 0; if (a > 1) a = 1;
+    int done = 0;
+    for (int i = 0; i < n; i++) {
+        uint64_t iiv = mt_icon_image_view(icons[i]);
+        if (iiv && mt_tint_overlay_on_image(iiv, r, g, b, a)) done++;
+    }
+    log_user("[MYTWEAKS] overlay de tema: %d/%d iconos (rgba %.2f,%.2f,%.2f,%.2f).\n", done, n, r, g, b, a);
+    return done > 0;
+}
+
+// 13. Marco Uniforme: borde + radio parejo en cada icono. CALayer publico.
+bool mytweaks_icons_frame_in_session(double width, double r, double g, double b, double a, double radius)
+{
+    static uint64_t icons[256];
+    int n = mt_all_icon_views(icons, 256);
+    if (n <= 0) { log_user("[MYTWEAKS] marco: sin iconos.\n"); return false; }
+    uint64_t col = mt_make_color(r, g, b, a);
+    uint64_t cg = col ? r_msg2_main(col, "CGColor", 0, 0, 0, 0) : 0;
+    int done = 0;
+    for (int i = 0; i < n; i++) {
+        uint64_t iiv = mt_icon_image_view(icons[i]);
+        if (!iiv || !r_responds_main(iiv, "layer")) continue;
+        uint64_t layer = r_msg2_main(iiv, "layer", 0, 0, 0, 0);
+        if (!r_is_objc_ptr(layer)) continue;
+        double rad = radius;
+        if (rad <= 0.0) {
+            struct { double x, y, w, h; } bn = {0};
+            if (r_msg2_main_struct_ret(layer, "bounds", &bn, sizeof(bn),
+                                       NULL, 0, NULL, 0, NULL, 0, NULL, 0) && bn.w > 0.0)
+                rad = bn.w * 0.225;
+            else rad = 14.0;
+        }
+        r_msg2_main_raw(layer, "setCornerRadius:", &rad, sizeof(rad), NULL, 0, NULL, 0, NULL, 0);
+        r_msg2_main(layer, "setMasksToBounds:", 1, 0, 0, 0);
+        r_msg2_main_raw(layer, "setBorderWidth:", &width, sizeof(width), NULL, 0, NULL, 0, NULL, 0);
+        if (cg) r_msg2_main(layer, "setBorderColor:", cg, 0, 0, 0);
+        if (r_last_main_ok()) done++;
+    }
+    log_user("[MYTWEAKS] marco: %d/%d iconos (ancho %.1f).\n", done, n, width);
+    return done > 0;
+}
+
+// 14. Iconos Fantasma: opacidad fija del _iconImageView.
+bool mytweaks_icons_ghost_in_session(double opacity)
+{
+    static uint64_t icons[256];
+    int n = mt_all_icon_views(icons, 256);
+    if (n <= 0) { log_user("[MYTWEAKS] fantasma: sin iconos.\n"); return false; }
+    if (opacity < 0) opacity = 0; if (opacity > 1) opacity = 1;
+    int done = 0;
+    for (int i = 0; i < n; i++) {
+        uint64_t iiv = mt_icon_image_view(icons[i]);
+        if (!iiv || !r_responds_main(iiv, "setAlpha:")) continue;
+        r_msg2_main_raw(iiv, "setAlpha:", &opacity, sizeof(opacity), NULL, 0, NULL, 0, NULL, 0);
+        if (r_last_main_ok()) done++;
+    }
+    log_user("[MYTWEAKS] fantasma: %d/%d iconos a %.2f.\n", done, n, opacity);
+    return done > 0;
+}
+
+// ---------------------------------------------------------------------
+// PERSONALIZAR BARRA
+// ---------------------------------------------------------------------
+
+// 15. Esquinas del Dock: radio de la capa del fondo del dock.
+//     Molde: setCornerRadius: sobre la capa del fondo (nicebarlite.m:1203).
+bool mytweaks_dock_corner_radius_in_session(double radius)
+{
+    uint64_t bg = mt_dock_bg_view();
+    if (!bg) { log_user("[MYTWEAKS] dock radio: sin fondo de dock.\n"); return false; }
+    uint64_t layer = r_msg2_main(bg, "layer", 0, 0, 0, 0);
+    if (!r_is_objc_ptr(layer)) return false;
+    if (radius < 0) radius = 0;
+    r_msg2_main_raw(layer, "setCornerRadius:", &radius, sizeof(radius), NULL, 0, NULL, 0, NULL, 0);
+    r_msg2_main(layer, "setMasksToBounds:", 1, 0, 0, 0);
+    bool ok = r_last_main_ok();
+    log_user("[MYTWEAKS] dock radio=%.1f ok=%d.\n", radius, ok);
+    return ok;
+}
+
+// 16. Color de Puntos de Pagina (experimental). Molde del acceso a los puntos:
+//     rootView -> scrollAccessoryView -> _pageIndicatorsView (darksword_tweaks.m:1364-1369).
+bool mytweaks_page_dots_color_in_session(double r, double g, double b, double a)
+{
+    uint64_t rootView = mt_root_folder_view();
+    uint64_t accessory = r_is_objc_ptr(rootView) && r_responds_main(rootView, "scrollAccessoryView")
+        ? r_msg2_main(rootView, "scrollAccessoryView", 0, 0, 0, 0) : 0;
+    uint64_t dots = r_is_objc_ptr(accessory) && r_responds_main(accessory, "_pageIndicatorsView")
+        ? r_msg2_main(accessory, "_pageIndicatorsView", 0, 0, 0, 0) : 0;
+    if (!r_is_objc_ptr(dots)) { log_user("[MYTWEAKS] puntos: no se hallo el page control en esta version.\n"); return false; }
+    uint64_t col = mt_make_color(r, g, b, a);
+    int hit = 0;
+    if (col && r_responds_main(dots, "setTintColor:")) {
+        r_msg2_main(dots, "setTintColor:", col, 0, 0, 0);
+        if (r_last_main_ok()) hit++;
+    }
+    if (col && r_responds_main(dots, "setCurrentPageIndicatorTintColor:"))
+        r_msg2_main(dots, "setCurrentPageIndicatorTintColor:", col, 0, 0, 0);
+    if (col && r_responds_main(dots, "setPageIndicatorTintColor:"))
+        r_msg2_main(dots, "setPageIndicatorTintColor:", col, 0, 0, 0);
+    log_user("[MYTWEAKS] puntos de pagina tenidos (hits=%d).\n", hit);
+    return hit > 0;
+}
+
+// ---------------------------------------------------------------------
+// EXTRAS ORIGINALES
+// ---------------------------------------------------------------------
+
+// 17. Modo Zen: oculta TODAS las etiquetas + atenua. setLabelHidden:/_updateLabel
+//     (sbcustomizer.m:810-824) + setAlpha.
+bool mytweaks_zen_mode_in_session(double dim)
+{
+    static uint64_t icons[256];
+    int n = mt_all_icon_views(icons, 256);
+    if (n <= 0) { log_user("[MYTWEAKS] zen: sin iconos.\n"); return false; }
+    if (dim < 0) dim = 0; if (dim > 1) dim = 1;
+    int done = 0;
+    for (int i = 0; i < n; i++) {
+        if (r_responds_main(icons[i], "setLabelHidden:")) {
+            r_msg2_main(icons[i], "setLabelHidden:", 1, 0, 0, 0);
+            if (r_responds_main(icons[i], "_updateLabel"))
+                r_msg2_main(icons[i], "_updateLabel", 0, 0, 0, 0);
+        }
+        uint64_t iiv = mt_icon_image_view(icons[i]);
+        if (iiv && r_responds_main(iiv, "setAlpha:"))
+            r_msg2_main_raw(iiv, "setAlpha:", &dim, sizeof(dim), NULL, 0, NULL, 0, NULL, 0);
+        done++;
+    }
+    log_user("[MYTWEAKS] modo zen: %d iconos (sin etiqueta, alpha %.2f).\n", done, dim);
+    return done > 0;
+}
+
+// 18. Dispersion Aleatoria: rotacion + traslacion sutil por icono.
+//     setTransform: con CGAffineTransform 48B, como flip (darksword_layout.m).
+bool mytweaks_scatter_in_session(double angAmp, double transAmp)
+{
+    static uint64_t icons[256];
+    int n = mt_all_icon_views(icons, 256);
+    if (n <= 0) { log_user("[MYTWEAKS] dispersion: sin iconos.\n"); return false; }
+    int done = 0;
+    for (int i = 0; i < n; i++) {
+        if (!r_responds_main(icons[i], "setTransform:")) continue;
+        double ang = ((double)arc4random_uniform(2001) / 1000.0 - 1.0) * angAmp;
+        double tx  = ((double)arc4random_uniform(2001) / 1000.0 - 1.0) * transAmp;
+        double ty  = ((double)arc4random_uniform(2001) / 1000.0 - 1.0) * transAmp;
+        double c = cos(ang), s = sin(ang);
+        double t[6] = { c, s, -s, c, tx, ty };
+        r_msg2_main_raw(icons[i], "setTransform:", t, sizeof(t), NULL, 0, NULL, 0, NULL, 0);
+        if (r_last_main_ok()) done++;
+    }
+    log_user("[MYTWEAKS] dispersion: %d/%d iconos.\n", done, n);
+    return done > 0;
 }
