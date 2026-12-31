@@ -17362,8 +17362,26 @@ static NSUInteger settings_tab_index_for_title(UITabBarController *tab, NSString
 
         // --- Nuevos (via rapida: aplican al instante, sin congelar) ---
         @{ @"kind": @"button", @"title": @"Sombra bajo los Iconos",      @"action": @"mytweaks-shadow" },
-        @{ @"kind": @"button", @"title": @"Inclinar Iconos",             @"action": @"mytweaks-tilt" },
+        @{ @"kind": @"button", @"title": @"Resplandor Cian",             @"action": @"mytweaks-glow-cyan" },
+        @{ @"kind": @"button", @"title": @"Resplandor Rosa",             @"action": @"mytweaks-glow-pink" },
+        @{ @"kind": @"button", @"title": @"Inclinar Iconos (izquierda)", @"action": @"mytweaks-tilt" },
+        @{ @"kind": @"button", @"title": @"Inclinar Iconos (derecha)",   @"action": @"mytweaks-tilt-right" },
+        @{ @"kind": @"button", @"title": @"Iconos de Cabeza (180)",      @"action": @"mytweaks-flip-icons" },
         @{ @"kind": @"button", @"title": @"Escalar Iconos (85%)",        @"action": @"mytweaks-scale" },
+        @{ @"kind": @"button", @"title": @"Iconos Grandes (115%)",       @"action": @"mytweaks-scale-big" },
+        @{ @"kind": @"button", @"title": @"Iconos Chicos (70%)",         @"action": @"mytweaks-scale-small" },
+        @{ @"kind": @"button", @"title": @"Atenuar Todo (icono completo)", @"action": @"mytweaks-dim" },
+
+        // --- Marcos de color (via rapida) ---
+        @{ @"kind": @"button", @"title": @"Marco Rojo",                  @"action": @"mytweaks-frame-red" },
+        @{ @"kind": @"button", @"title": @"Marco Dorado",               @"action": @"mytweaks-frame-gold" },
+        @{ @"kind": @"button", @"title": @"Marco Neon (cian)",          @"action": @"mytweaks-frame-neon" },
+
+        // --- Temas de color extra (progresivo, sin congelar) ---
+        @{ @"kind": @"button", @"title": @"Tema Azulado",               @"action": @"mytweaks-theme-blue" },
+        @{ @"kind": @"button", @"title": @"Tema Sepia",                 @"action": @"mytweaks-theme-sepia" },
+
+        // --- Deshacer ---
         @{ @"kind": @"button", @"title": @"Restaurar Todo (sin reiniciar)", @"action": @"mytweaks-reset" },
     ];
 }
@@ -21967,6 +21985,42 @@ void cyanide_present_contact(UIViewController *host)
                 } else if ([act isEqualToString:@"mytweaks-reset"]) {
                     ok = mytweaks_reset_all_in_session();
                     msg = ok ? @"Iconos restaurados (alpha, forma, borde, sombra, transform, etiquetas)." : @"No se pudo restaurar.";
+                } else if ([act isEqualToString:@"mytweaks-dim"]) {
+                    ok = mytweaks_icons_dim_in_session(0.5);
+                    msg = ok ? @"Iconos atenuados al 50% (completo). Respring o Restaurar para volver." : @"No se pudo atenuar.";
+                } else if ([act isEqualToString:@"mytweaks-frame-red"]) {
+                    ok = mytweaks_icons_frame_in_session(2.5, 0.95, 0.20, 0.20, 1.0, 0.0);
+                    msg = ok ? @"Marco rojo aplicado. Respring o Restaurar para volver." : @"No se pudo poner el marco.";
+                } else if ([act isEqualToString:@"mytweaks-frame-gold"]) {
+                    ok = mytweaks_icons_frame_in_session(2.5, 1.0, 0.84, 0.0, 1.0, 0.0);
+                    msg = ok ? @"Marco dorado aplicado. Respring o Restaurar para volver." : @"No se pudo poner el marco.";
+                } else if ([act isEqualToString:@"mytweaks-frame-neon"]) {
+                    ok = mytweaks_icons_frame_in_session(3.0, 0.10, 0.95, 0.95, 1.0, 0.0);
+                    msg = ok ? @"Marco neon (cian) aplicado. Respring o Restaurar para volver." : @"No se pudo poner el marco.";
+                } else if ([act isEqualToString:@"mytweaks-glow-cyan"]) {
+                    ok = mytweaks_icons_shadow_in_session(0.9, 14.0, 0.10, 0.90, 0.95);
+                    msg = ok ? @"Resplandor cian aplicado. Respring o Restaurar para volver." : @"No se pudo aplicar el resplandor.";
+                } else if ([act isEqualToString:@"mytweaks-glow-pink"]) {
+                    ok = mytweaks_icons_shadow_in_session(0.9, 14.0, 1.0, 0.20, 0.60);
+                    msg = ok ? @"Resplandor rosa aplicado. Respring o Restaurar para volver." : @"No se pudo aplicar el resplandor.";
+                } else if ([act isEqualToString:@"mytweaks-scale-big"]) {
+                    ok = mytweaks_scale_in_session(1.15);
+                    msg = ok ? @"Iconos a 115%. Respring o Restaurar para volver." : @"No se pudo escalar.";
+                } else if ([act isEqualToString:@"mytweaks-scale-small"]) {
+                    ok = mytweaks_scale_in_session(0.70);
+                    msg = ok ? @"Iconos a 70%. Respring o Restaurar para volver." : @"No se pudo escalar.";
+                } else if ([act isEqualToString:@"mytweaks-tilt-right"]) {
+                    ok = mytweaks_tilt_in_session(8.0);
+                    msg = ok ? @"Iconos inclinados a la derecha. Respring o Restaurar para volver." : @"No se pudo inclinar.";
+                } else if ([act isEqualToString:@"mytweaks-flip-icons"]) {
+                    ok = mytweaks_tilt_in_session(180.0);
+                    msg = ok ? @"Iconos de cabeza (180). Respring o Restaurar para volver." : @"No se pudo girar.";
+                } else if ([act isEqualToString:@"mytweaks-theme-blue"]) {
+                    ok = mytweaks_icons_tint_overlay_in_session(0.10, 0.30, 0.80, 0.35);
+                    msg = ok ? @"Tema azulado aplicado. Respring para quitarlo." : @"No se pudo aplicar el tema.";
+                } else if ([act isEqualToString:@"mytweaks-theme-sepia"]) {
+                    ok = mytweaks_icons_tint_overlay_in_session(0.55, 0.45, 0.25, 0.35);
+                    msg = ok ? @"Tema sepia aplicado. Respring para quitarlo." : @"No se pudo aplicar el tema.";
                 }
             }
         } @finally {

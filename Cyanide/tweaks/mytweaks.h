@@ -75,5 +75,7 @@ bool mytweaks_tilt_in_session(double degrees);
 bool mytweaks_scale_in_session(double factor);
 // 22. Restaurar Todo: devuelve los iconos a su estado normal sin reiniciar.
 bool mytweaks_reset_all_in_session(void);
+// 23. Atenuar Todo: opacidad del icono completo (imagen + etiqueta), 0..1.
+bool mytweaks_icons_dim_in_session(double alpha);
 
 #endif /* mytweaks_h */

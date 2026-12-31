@@ -1066,16 +1066,17 @@ bool mytweaks_reset_all_in_session(void)
     uint64_t idv = mt_transform_value(idt);
     int bulk = -1;
     if (one && zero && idv) {
-        const char *kps[6] = {
-            "_iconImageView.alpha",
+        const char *kps[7] = {
+            "alpha",                                 // icono completo (Atenuar Todo)
+            "_iconImageView.alpha",                  // imagen (Fantasma)
             "_iconImageView.layer.cornerRadius",
             "_iconImageView.layer.masksToBounds",
             "_iconImageView.layer.borderWidth",
             "_iconImageView.layer.shadowOpacity",
             "transform",
         };
-        const uint64_t vals[6] = { one, zero, zero, zero, zero, idv };
-        bulk = mt_bulk_apply(kps, vals, 6);
+        const uint64_t vals[7] = { one, one, zero, zero, zero, zero, idv };
+        bulk = mt_bulk_apply(kps, vals, 7);
     }
 
     // Overlays de tema + etiquetas ocultas: por-icono (con respiro).
@@ -1095,4 +1096,18 @@ bool mytweaks_reset_all_in_session(void)
     }
     log_user("[MYTWEAKS] restaurar: bulk=%d, %d iconos limpiados.\n", bulk, n);
     return (bulk > 0) || (done > 0);
+}
+
+// 23. Atenuar Todo: baja la opacidad del icono COMPLETO (imagen + etiqueta).
+//     A diferencia de Fantasma (solo la imagen), aqui se ve apagado todo.
+bool mytweaks_icons_dim_in_session(double alpha)
+{
+    if (alpha < 0) alpha = 0; if (alpha > 1) alpha = 1;
+    int bulk = mt_bulk_set_number(alpha, "alpha");
+    if (bulk > 0) {
+        log_user("[MYTWEAKS] atenuar todo (KVC): %d listas a %.2f.\n", bulk, alpha);
+        return true;
+    }
+    log_user("[MYTWEAKS] atenuar todo: no aplico.\n");
+    return false;
 }
