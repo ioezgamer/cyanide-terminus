@@ -101,6 +101,21 @@ static uint64_t mt_icon_image_view(uint64_t iconView)
     return r_is_objc_ptr(iiv) ? iiv : 0;
 }
 
+// Vista de la etiqueta (nombre) de un icono, probando selectores conocidos.
+// 0 si esta version no la expone (el llamador simplemente no hace nada).
+static uint64_t mt_icon_label_view(uint64_t iconView)
+{
+    static const char *sels[] = { "_labelView", "labelView", "_iconLabelView",
+                                  "_labelImageView", "_label", NULL };
+    for (int s = 0; sels[s]; s++) {
+        if (r_responds_main(iconView, sels[s])) {
+            uint64_t v = r_msg2_main(iconView, sels[s], 0, 0, 0, 0);
+            if (r_is_objc_ptr(v)) return v;
+        }
+    }
+    return 0;
+}
+
 // =====================================================================
 // VIA RAPIDA (bulk): el loop corre DENTRO de SpringBoard. Cada SBIconListView
 // ya expone un NSArray "iconViews"; con propagacion KVC de coleccion
@@ -1096,6 +1111,11 @@ bool mytweaks_reset_all_in_session(void)
             if (r_responds_main(icons[i], "_updateLabel"))
                 r_msg2_main(icons[i], "_updateLabel", 0, 0, 0, 0);
         }
+        uint64_t lbl = mt_icon_label_view(icons[i]);   // deshacer Atenuar Etiquetas
+        if (lbl && r_responds_main(lbl, "setAlpha:")) {
+            double one_d = 1.0;
+            r_msg2_main_raw(lbl, "setAlpha:", &one_d, sizeof(one_d), NULL, 0, NULL, 0, NULL, 0);
+        }
         done++;
     }
     log_user("[MYTWEAKS] restaurar: bulk=%d, %d iconos limpiados.\n", bulk, n);
@@ -1331,4 +1351,24 @@ bool mytweaks_wave_in_session(double amplitude, double seconds)
     if (seconds < 0.3) seconds = 0.3; if (seconds > 10.0) seconds = 10.0;
     uint64_t a = mt_make_anim("position.y", 0.0, -amplitude, seconds, true, true, false);
     return mt_apply_anim_all(a, "mtWave", seconds / 12.0);
+}
+
+// 34. Atenuar Etiquetas (estilo LabelFade de jinsb): baja la opacidad de los
+//     nombres bajo los iconos sin ocultarlos del todo. Restaurar Todo lo deshace.
+bool mytweaks_labels_fade_in_session(double alpha)
+{
+    if (alpha < 0) alpha = 0; if (alpha > 1) alpha = 1;
+    static uint64_t icons[256];
+    int n = mt_all_icon_views(icons, 256);
+    if (n <= 0) { log_user("[MYTWEAKS] etiquetas: sin iconos.\n"); return false; }
+    int done = 0;
+    for (int i = 0; i < n; i++) {
+        mt_breathe(i);
+        uint64_t lbl = mt_icon_label_view(icons[i]);
+        if (!lbl || !r_responds_main(lbl, "setAlpha:")) continue;
+        r_msg2_main_raw(lbl, "setAlpha:", &alpha, sizeof(alpha), NULL, 0, NULL, 0, NULL, 0);
+        if (r_last_main_ok()) done++;
+    }
+    log_user("[MYTWEAKS] etiquetas atenuadas: %d/%d a %.2f.\n", done, n, alpha);
+    return done > 0;
 }

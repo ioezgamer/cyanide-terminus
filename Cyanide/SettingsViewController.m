@@ -17358,6 +17358,7 @@ static NSUInteger settings_tab_index_for_title(UITabBarController *tab, NSString
 
         // --- Extras ---
         @{ @"kind": @"button", @"title": @"Modo Zen (sin etiquetas)",    @"action": @"mytweaks-zen" },
+        @{ @"kind": @"button", @"title": @"Atenuar Etiquetas",           @"action": @"mytweaks-labels-fade" },
         @{ @"kind": @"button", @"title": @"Dispersion Aleatoria",        @"action": @"mytweaks-scatter" },
 
         // --- Nuevos (via rapida: aplican al instante, sin congelar) ---
@@ -22087,6 +22088,9 @@ void cyanide_present_contact(UIViewController *host)
                 } else if ([act isEqualToString:@"mytweaks-wave"]) {
                     ok = mytweaks_wave_in_session(12.0, 1.2);
                     msg = ok ? @"Ola recorriendo el Home. Restaurar Todo o respring para parar." : @"No se pudo iniciar la ola.";
+                } else if ([act isEqualToString:@"mytweaks-labels-fade"]) {
+                    ok = mytweaks_labels_fade_in_session(0.35);
+                    msg = ok ? @"Etiquetas atenuadas. Restaurar Todo o respring para volver." : @"Esta version no expone la etiqueta (nada cambiado).";
                 }
             }
         } @finally {

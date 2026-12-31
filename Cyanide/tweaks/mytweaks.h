@@ -101,5 +101,7 @@ bool mytweaks_wobble_in_session(double degrees, double seconds);
 bool mytweaks_pulse_in_session(double scaleDelta, double seconds);
 // 33. Ola: flotar en cascada por el Home (amplitud px, seg).
 bool mytweaks_wave_in_session(double amplitude, double seconds);
+// 34. Atenuar Etiquetas: opacidad de los nombres bajo los iconos (0..1).
+bool mytweaks_labels_fade_in_session(double alpha);
 
 #endif /* mytweaks_h */
