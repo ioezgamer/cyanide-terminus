@@ -17395,6 +17395,13 @@ static NSUInteger settings_tab_index_for_title(UITabBarController *tab, NSString
         @{ @"kind": @"button", @"title": @"Puntos Blancos",             @"action": @"mytweaks-dots-white" },
         @{ @"kind": @"button", @"title": @"Puntos Cian",                @"action": @"mytweaks-dots-cyan" },
 
+        // --- Efectos Vivos (animaciones; se quitan con Restaurar Todo) ---
+        @{ @"kind": @"button", @"title": @"Girar Iconos (infinito)",     @"action": @"mytweaks-spin" },
+        @{ @"kind": @"button", @"title": @"Flotar Iconos",              @"action": @"mytweaks-float" },
+        @{ @"kind": @"button", @"title": @"Bambolear Iconos",           @"action": @"mytweaks-wobble" },
+        @{ @"kind": @"button", @"title": @"Pulso de Iconos",            @"action": @"mytweaks-pulse" },
+        @{ @"kind": @"button", @"title": @"Ola en Cascada",             @"action": @"mytweaks-wave" },
+
         // --- Deshacer ---
         @{ @"kind": @"button", @"title": @"Restaurar Todo (sin reiniciar)", @"action": @"mytweaks-reset" },
     ];
@@ -22065,6 +22072,21 @@ void cyanide_present_contact(UIViewController *host)
                 } else if ([act isEqualToString:@"mytweaks-dots-cyan"]) {
                     ok = mytweaks_page_dots_color_in_session(0.10, 0.90, 0.95, 1.0);
                     msg = ok ? @"Puntos de pagina cian. Respring para volver." : @"Esta version no deja tenir los puntos.";
+                } else if ([act isEqualToString:@"mytweaks-spin"]) {
+                    ok = mytweaks_spin_in_session(4.0);
+                    msg = ok ? @"Iconos girando. Restaurar Todo o respring para parar." : @"No se pudo iniciar el giro.";
+                } else if ([act isEqualToString:@"mytweaks-float"]) {
+                    ok = mytweaks_float_in_session(10.0, 1.3);
+                    msg = ok ? @"Iconos flotando. Restaurar Todo o respring para parar." : @"No se pudo iniciar el flotado.";
+                } else if ([act isEqualToString:@"mytweaks-wobble"]) {
+                    ok = mytweaks_wobble_in_session(7.0, 0.45);
+                    msg = ok ? @"Iconos bamboleando. Restaurar Todo o respring para parar." : @"No se pudo iniciar el bamboleo.";
+                } else if ([act isEqualToString:@"mytweaks-pulse"]) {
+                    ok = mytweaks_pulse_in_session(0.14, 0.8);
+                    msg = ok ? @"Iconos pulsando. Restaurar Todo o respring para parar." : @"No se pudo iniciar el pulso.";
+                } else if ([act isEqualToString:@"mytweaks-wave"]) {
+                    ok = mytweaks_wave_in_session(12.0, 1.2);
+                    msg = ok ? @"Ola recorriendo el Home. Restaurar Todo o respring para parar." : @"No se pudo iniciar la ola.";
                 }
             }
         } @finally {

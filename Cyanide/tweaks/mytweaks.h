@@ -90,4 +90,16 @@ bool mytweaks_page_dots_hide_in_session(void);
 // 28. Escalar los puntos de pagina (factor 0.3..3.0).
 bool mytweaks_page_dots_scale_in_session(double factor);
 
+// ---- Efectos vivos (CABasicAnimation; se quitan con Restaurar Todo) ----
+// 29. Girar: rotacion continua infinita (seg por vuelta).
+bool mytweaks_spin_in_session(double seconds);
+// 30. Flotar: sube/baja suave (amplitud px, medio periodo seg).
+bool mytweaks_float_in_session(double amplitude, double seconds);
+// 31. Bambolear: rotacion ida/vuelta (grados, seg).
+bool mytweaks_wobble_in_session(double degrees, double seconds);
+// 32. Pulso: escala ida/vuelta (delta, seg).
+bool mytweaks_pulse_in_session(double scaleDelta, double seconds);
+// 33. Ola: flotar en cascada por el Home (amplitud px, seg).
+bool mytweaks_wave_in_session(double amplitude, double seconds);
+
 #endif /* mytweaks_h */

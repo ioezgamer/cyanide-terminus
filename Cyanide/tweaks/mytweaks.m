@@ -1086,7 +1086,11 @@ bool mytweaks_reset_all_in_session(void)
     for (int i = 0; i < n; i++) {
         mt_breathe(i);
         uint64_t iiv = mt_icon_image_view(icons[i]);
-        if (iiv) mt_remove_overlays(iiv);
+        if (iiv) {
+            mt_remove_overlays(iiv);
+            uint64_t lay = r_responds_main(iiv, "layer") ? r_msg2_main(iiv, "layer", 0, 0, 0, 0) : 0;
+            if (r_is_objc_ptr(lay)) r_msg2_main(lay, "removeAllAnimations", 0, 0, 0, 0);
+        }
         if (r_responds_main(icons[i], "setLabelHidden:")) {
             r_msg2_main(icons[i], "setLabelHidden:", 0, 0, 0, 0);
             if (r_responds_main(icons[i], "_updateLabel"))
@@ -1207,4 +1211,124 @@ bool mytweaks_page_dots_scale_in_session(double factor)
     bool ok = r_last_main_ok();
     log_user("[MYTWEAKS] puntos escala x%.2f ok=%d.\n", factor, ok);
     return ok;
+}
+
+// =====================================================================
+// EFECTOS VIVOS (CABasicAnimation sobre las capas de iconos). Molde:
+// mt_breath_anim / mt_apply_breathing. Se quitan con Restaurar Todo
+// (removeAllAnimations) o un respring.
+// =====================================================================
+
+// Constructor general de CABasicAnimation infinita. retain(+1) para sobrevivir
+// entre llamadas. additive: delta sobre el valor actual; autoreverse: ida/vuelta;
+// linear: timing lineal (para giros constantes) vs easeInEaseOut.
+static uint64_t mt_make_anim(const char *keyPath, double from, double to, double dur,
+                             bool autoreverse, bool additive, bool linear)
+{
+    uint64_t animCls = r_class("CABasicAnimation");
+    uint64_t kp = r_cfstr(keyPath);
+    uint64_t anim = (animCls && kp) ? r_msg2_main(animCls, "animationWithKeyPath:", kp, 0, 0, 0) : 0;
+    if (!r_is_objc_ptr(anim)) return 0;
+    r_msg2_main(anim, "retain", 0, 0, 0, 0);
+
+    uint64_t numCls = r_class("NSNumber");
+    uint64_t fromN = r_msg2_main_raw(r_msg2_main(numCls, "alloc", 0,0,0,0), "initWithDouble:",
+                                     &from, sizeof(from), NULL,0,NULL,0,NULL,0);
+    uint64_t toN   = r_msg2_main_raw(r_msg2_main(numCls, "alloc", 0,0,0,0), "initWithDouble:",
+                                     &to, sizeof(to), NULL,0,NULL,0,NULL,0);
+    if (r_is_objc_ptr(fromN)) r_msg2_main(anim, "setFromValue:", fromN, 0, 0, 0);
+    if (r_is_objc_ptr(toN))   r_msg2_main(anim, "setToValue:",   toN,   0, 0, 0);
+
+    r_msg2_main_raw(anim, "setDuration:", &dur, sizeof(dur), NULL,0,NULL,0,NULL,0);
+    float rc = HUGE_VALF;
+    r_msg2_main_raw(anim, "setRepeatCount:", &rc, sizeof(rc), NULL,0,NULL,0,NULL,0);
+    r_msg2_main(anim, "setAutoreverses:", autoreverse ? 1 : 0, 0, 0, 0);
+    r_msg2_main(anim, "setAdditive:", additive ? 1 : 0, 0, 0, 0);
+    uint64_t tf = r_msg2_main(r_class("CAMediaTimingFunction"), "functionWithName:",
+                              r_cfstr(linear ? "linear" : "easeInEaseOut"), 0, 0, 0);
+    if (r_is_objc_ptr(tf)) r_msg2_main(anim, "setTimingFunction:", tf, 0, 0, 0);
+    return anim;
+}
+
+// Agrega 'anim' a la _iconImageView.layer de cada icono. Si timeOffsetStep!=0,
+// desfasa cada icono (addAnimation copia el estado actual) -> efecto de ola.
+static bool mt_apply_anim_all(uint64_t anim, const char *key, double timeOffsetStep)
+{
+    if (!anim) { log_user("[MYTWEAKS] efecto: no se pudo crear la animacion.\n"); return false; }
+    static uint64_t lists[64];
+    int nLists = mt_home_list_views(lists, 64);
+    uint64_t rootView = mt_root_folder_view();
+    uint64_t dock = r_is_objc_ptr(rootView) && r_responds_main(rootView, "dockListView")
+        ? r_msg2_main(rootView, "dockListView", 0, 0, 0, 0) : 0;
+    if (r_is_objc_ptr(dock) && nLists < 64) lists[nLists++] = dock;
+    if (nLists <= 0) { log_user("[MYTWEAKS] efecto: sin listas.\n"); return false; }
+
+    uint64_t kKey = r_cfstr(key);
+    uint64_t iconViewCls = r_class("SBIconView");
+    static uint64_t icons[256];
+    int total = 0, done = 0;
+    for (int l = 0; l < nLists; l++) {
+        int ni = sb_collect_views_main(lists[l], iconViewCls, icons, 256);
+        for (int i = 0; i < ni; i++) {
+            total++;
+            mt_breathe(total);
+            uint64_t iiv = mt_icon_image_view(icons[i]);
+            if (!iiv || !r_responds_main(iiv, "layer")) continue;
+            uint64_t layer = r_msg2_main(iiv, "layer", 0, 0, 0, 0);
+            if (!r_is_objc_ptr(layer)) continue;
+            if (timeOffsetStep != 0.0) {
+                double off = (double)(total % 24) * timeOffsetStep;
+                r_msg2_main_raw(anim, "setTimeOffset:", &off, sizeof(off), NULL,0,NULL,0,NULL,0);
+            }
+            r_msg2_main(layer, "addAnimation:forKey:", anim, kKey, 0, 0);
+            if (r_last_main_ok()) done++;
+        }
+    }
+    log_user("[MYTWEAKS] efecto '%s': %d/%d iconos.\n", key, done, total);
+    return done > 0;
+}
+
+// 29. Girar: rotacion continua infinita de cada icono.
+bool mytweaks_spin_in_session(double seconds)
+{
+    if (seconds < 0.5) seconds = 0.5; if (seconds > 30.0) seconds = 30.0;
+    uint64_t a = mt_make_anim("transform.rotation.z", 0.0, 2.0 * M_PI, seconds,
+                              false /*no autorev*/, false /*absoluto*/, true /*lineal*/);
+    return mt_apply_anim_all(a, "mtSpin", 0.0);
+}
+
+// 30. Flotar: cada icono sube y baja suavemente (aditivo, autoreverse).
+bool mytweaks_float_in_session(double amplitude, double seconds)
+{
+    if (amplitude < 1.0) amplitude = 1.0; if (amplitude > 40.0) amplitude = 40.0;
+    if (seconds < 0.3) seconds = 0.3; if (seconds > 10.0) seconds = 10.0;
+    uint64_t a = mt_make_anim("position.y", 0.0, -amplitude, seconds, true, true, false);
+    return mt_apply_anim_all(a, "mtFloat", 0.0);
+}
+
+// 31. Bambolear: rotacion ida/vuelta pequena (aditiva).
+bool mytweaks_wobble_in_session(double degrees, double seconds)
+{
+    double rad = degrees * M_PI / 180.0;
+    if (seconds < 0.2) seconds = 0.2; if (seconds > 5.0) seconds = 5.0;
+    uint64_t a = mt_make_anim("transform.rotation.z", -rad, rad, seconds, true, true, false);
+    return mt_apply_anim_all(a, "mtWobble", 0.0);
+}
+
+// 32. Pulso: escala ida/vuelta marcada (aditiva).
+bool mytweaks_pulse_in_session(double scaleDelta, double seconds)
+{
+    if (scaleDelta < 0.02) scaleDelta = 0.02; if (scaleDelta > 0.6) scaleDelta = 0.6;
+    if (seconds < 0.2) seconds = 0.2; if (seconds > 5.0) seconds = 5.0;
+    uint64_t a = mt_make_anim("transform.scale", 0.0, scaleDelta, seconds, true, true, false);
+    return mt_apply_anim_all(a, "mtPulse", 0.0);
+}
+
+// 33. Ola: flotar con desfase por icono -> recorre el Home en cascada.
+bool mytweaks_wave_in_session(double amplitude, double seconds)
+{
+    if (amplitude < 1.0) amplitude = 1.0; if (amplitude > 40.0) amplitude = 40.0;
+    if (seconds < 0.3) seconds = 0.3; if (seconds > 10.0) seconds = 10.0;
+    uint64_t a = mt_make_anim("position.y", 0.0, -amplitude, seconds, true, true, false);
+    return mt_apply_anim_all(a, "mtWave", seconds / 12.0);
 }
