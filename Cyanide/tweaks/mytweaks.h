@@ -65,4 +65,15 @@ bool mytweaks_zen_mode_in_session(double dim);
 // 18. Dispersion aleatoria: rotacion+traslacion sutil por icono.
 bool mytweaks_scatter_in_session(double angAmp, double transAmp);
 
+// ---- Tanda Beta 8e (via rapida KVC: el loop corre dentro de SpringBoard) ----
+// 19. Sombra suave bajo cada icono (opacidad 0..1, radio, color RGB 0..1).
+bool mytweaks_icons_shadow_in_session(double opacity, double radius,
+                                      double r, double g, double b);
+// 20. Inclina todos los iconos un angulo uniforme (grados).
+bool mytweaks_tilt_in_session(double degrees);
+// 21. Escala uniforme de todos los iconos (factor 0.2..2.0).
+bool mytweaks_scale_in_session(double factor);
+// 22. Restaurar Todo: devuelve los iconos a su estado normal sin reiniciar.
+bool mytweaks_reset_all_in_session(void);
+
 #endif /* mytweaks_h */

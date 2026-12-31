@@ -4,6 +4,7 @@
 //
 #import <Foundation/Foundation.h>
 #import <math.h>
+#import <stdio.h>
 #import <string.h>
 #import <stdlib.h>
 #import <unistd.h>
@@ -100,8 +101,119 @@ static uint64_t mt_icon_image_view(uint64_t iconView)
     return r_is_objc_ptr(iiv) ? iiv : 0;
 }
 
+// =====================================================================
+// VIA RAPIDA (bulk): el loop corre DENTRO de SpringBoard. Cada SBIconListView
+// ya expone un NSArray "iconViews"; con propagacion KVC de coleccion
+// [iconViews setValue:val forKeyPath:kp] Foundation itera INTERNAMENTE sobre
+// cada SBIconView en UNA llamada por lista, en vez de ~N round-trips por icono.
+// Solo ejecuta NSArray/KVC ya firmados por Apple: SIN inyeccion de codigo, SIN
+// bypass de PAC. Los numeros se arman como NSDecimalNumber desde texto para no
+// pasar un double por registro FP (que el motor no soporta).
+// =====================================================================
+
+// NSDecimalNumber a partir de un double (via texto, sin argumento FP).
+static uint64_t mt_num_from_double(double v)
+{
+    char buf[40];
+    snprintf(buf, sizeof(buf), "%.5f", v);
+    uint64_t txt = r_cfstr(buf);
+    uint64_t cls = r_class("NSDecimalNumber");
+    return (txt && cls) ? r_msg2_main(cls, "decimalNumberWithString:", txt, 0, 0, 0) : 0;
+}
+
+// Lado (px) de un icon image view cualquiera, para radios "auto". 0 si no hay.
+static double mt_probe_icon_side(void)
+{
+    static uint64_t plists[64];
+    int nLists = mt_home_list_views(plists, 64);
+    uint64_t iconViewCls = r_class("SBIconView");
+    static uint64_t picons[256];
+    for (int l = 0; l < nLists; l++) {
+        int ni = sb_collect_views_main(plists[l], iconViewCls, picons, 256);
+        for (int i = 0; i < ni; i++) {
+            uint64_t iiv = mt_icon_image_view(picons[i]);
+            if (!iiv || !r_responds_main(iiv, "layer")) continue;
+            uint64_t layer = r_msg2_main(iiv, "layer", 0, 0, 0, 0);
+            if (!r_is_objc_ptr(layer)) continue;
+            struct { double x, y, w, h; } bn = {0};
+            if (r_msg2_main_struct_ret(layer, "bounds", &bn, sizeof(bn),
+                                       NULL, 0, NULL, 0, NULL, 0, NULL, 0) && bn.w > 0.0)
+                return bn.w;
+        }
+    }
+    return 0.0;
+}
+
+// Aplica cada par (keyPath, valueObj) a TODOS los icon views del Home + dock en
+// una sola pasada (recolecta las listas una vez). Devuelve el numero de listas
+// aplicadas, o -1 si no se pudo (el llamador cae al camino por-icono con respiro).
+static int mt_bulk_apply(const char **keyPaths, const uint64_t *values, int nPairs)
+{
+    if (nPairs <= 0 || nPairs > 8) return -1;
+    uint64_t kps[8];
+    for (int p = 0; p < nPairs; p++) {
+        if (!values[p]) return -1;              // CGColor no es "objc ptr": solo exijo != 0
+        kps[p] = r_cfstr(keyPaths[p]);
+        if (!kps[p]) return -1;
+    }
+    static uint64_t lists[64];
+    int nLists = mt_home_list_views(lists, 64);
+    uint64_t rootView = mt_root_folder_view();
+    uint64_t dock = r_is_objc_ptr(rootView) && r_responds_main(rootView, "dockListView")
+        ? r_msg2_main(rootView, "dockListView", 0, 0, 0, 0) : 0;
+    if (r_is_objc_ptr(dock) && nLists < 64) lists[nLists++] = dock;
+    if (nLists <= 0) return -1;
+
+    int hit = 0;
+    for (int l = 0; l < nLists; l++) {
+        uint64_t arr = 0;
+        if (r_responds_main(lists[l], "iconViews"))
+            arr = r_msg2_main(lists[l], "iconViews", 0, 0, 0, 0);
+        if (!r_is_objc_ptr(arr) && r_responds_main(lists[l], "visibleIconViews"))
+            arr = r_msg2_main(lists[l], "visibleIconViews", 0, 0, 0, 0);
+        if (!r_is_objc_ptr(arr)) continue;
+        bool any = false;
+        for (int p = 0; p < nPairs; p++) {
+            r_msg2_main(arr, "setValue:forKeyPath:", values[p], kps[p], 0, 0);
+            if (r_last_main_ok()) any = true;
+        }
+        if (any) hit++;
+    }
+    return hit > 0 ? hit : -1;
+}
+
+// Atajo: un solo par (keyPath, numero-double) en bulk.
+static int mt_bulk_set_number(double value, const char *keyPath)
+{
+    uint64_t num = mt_num_from_double(value);
+    if (!num) return -1;
+    const char *kps[1] = { keyPath };
+    const uint64_t vals[1] = { num };
+    return mt_bulk_apply(kps, vals, 1);
+}
+
 bool mytweaks_round_icons_in_session(double radius)
 {
+    // Via rapida (KVC, dentro de SpringBoard): radio + recorte en una pasada.
+    double rad = radius;
+    if (rad <= 0.0) {   // auto: ~22.5% del lado de un icono
+        double side = mt_probe_icon_side();
+        rad = side > 0.0 ? side * 0.225 : 15.0;
+    }
+    uint64_t rNum = mt_num_from_double(rad);
+    uint64_t yes  = mt_num_from_double(1.0);
+    if (rNum && yes) {
+        const char *kps[2] = { "_iconImageView.layer.cornerRadius",
+                               "_iconImageView.layer.masksToBounds" };
+        const uint64_t vals[2] = { rNum, yes };
+        int bulk = mt_bulk_apply(kps, vals, 2);
+        if (bulk > 0) {
+            log_user("[MYTWEAKS] iconos redondos (via rapida KVC): %d listas, radio %.1f.\n", bulk, rad);
+            return true;
+        }
+    }
+
+    // Fallback por-icono (con respiro).
     static uint64_t lists[64];
     int nLists = mt_home_list_views(lists, 64);
     // Incluir el dock (sus SBIconView tambien).
@@ -691,11 +803,35 @@ bool mytweaks_icons_tint_overlay_in_session(double r, double g, double b, double
 // 13. Marco Uniforme: borde + radio parejo en cada icono. CALayer publico.
 bool mytweaks_icons_frame_in_session(double width, double r, double g, double b, double a, double radius)
 {
+    uint64_t col = mt_make_color(r, g, b, a);
+    uint64_t cg = col ? r_msg2_main(col, "CGColor", 0, 0, 0, 0) : 0;
+
+    // Via rapida (KVC): ancho + radio + recorte + color de borde en una pasada.
+    double rad = radius;
+    if (rad <= 0.0) {
+        double side = mt_probe_icon_side();
+        rad = side > 0.0 ? side * 0.225 : 14.0;
+    }
+    uint64_t wNum = mt_num_from_double(width);
+    uint64_t rNum = mt_num_from_double(rad);
+    uint64_t yes  = mt_num_from_double(1.0);
+    if (cg && wNum && rNum && yes) {
+        const char *kps[4] = { "_iconImageView.layer.borderWidth",
+                               "_iconImageView.layer.cornerRadius",
+                               "_iconImageView.layer.masksToBounds",
+                               "_iconImageView.layer.borderColor" };
+        const uint64_t vals[4] = { wNum, rNum, yes, cg };
+        int bulk = mt_bulk_apply(kps, vals, 4);
+        if (bulk > 0) {
+            log_user("[MYTWEAKS] marco (via rapida KVC): %d listas, ancho %.1f.\n", bulk, width);
+            return true;
+        }
+    }
+
+    // Fallback por-icono (con respiro).
     static uint64_t icons[256];
     int n = mt_all_icon_views(icons, 256);
     if (n <= 0) { log_user("[MYTWEAKS] marco: sin iconos.\n"); return false; }
-    uint64_t col = mt_make_color(r, g, b, a);
-    uint64_t cg = col ? r_msg2_main(col, "CGColor", 0, 0, 0, 0) : 0;
     int done = 0;
     for (int i = 0; i < n; i++) {
         mt_breathe(i);
@@ -724,10 +860,17 @@ bool mytweaks_icons_frame_in_session(double width, double r, double g, double b,
 // 14. Iconos Fantasma: opacidad fija del _iconImageView.
 bool mytweaks_icons_ghost_in_session(double opacity)
 {
+    if (opacity < 0) opacity = 0; if (opacity > 1) opacity = 1;
+    // Via rapida: el loop corre dentro de SpringBoard (KVC). Instantaneo, sin
+    // congelar. Si no aplica, cae al camino por-icono con respiro.
+    int bulk = mt_bulk_set_number(opacity, "_iconImageView.alpha");
+    if (bulk > 0) {
+        log_user("[MYTWEAKS] fantasma (via rapida KVC): %d listas a %.2f.\n", bulk, opacity);
+        return true;
+    }
     static uint64_t icons[256];
     int n = mt_all_icon_views(icons, 256);
     if (n <= 0) { log_user("[MYTWEAKS] fantasma: sin iconos.\n"); return false; }
-    if (opacity < 0) opacity = 0; if (opacity > 1) opacity = 1;
     int done = 0;
     for (int i = 0; i < n; i++) {
         mt_breathe(i);
@@ -736,7 +879,7 @@ bool mytweaks_icons_ghost_in_session(double opacity)
         r_msg2_main_raw(iiv, "setAlpha:", &opacity, sizeof(opacity), NULL, 0, NULL, 0, NULL, 0);
         if (r_last_main_ok()) done++;
     }
-    log_user("[MYTWEAKS] fantasma: %d/%d iconos a %.2f.\n", done, n, opacity);
+    log_user("[MYTWEAKS] fantasma (por-icono): %d/%d a %.2f.\n", done, n, opacity);
     return done > 0;
 }
 
@@ -834,4 +977,122 @@ bool mytweaks_scatter_in_session(double angAmp, double transAmp)
     }
     log_user("[MYTWEAKS] dispersion: %d/%d iconos.\n", done, n);
     return done > 0;
+}
+
+// =====================================================================
+// NUEVOS TWEAKS (via rapida KVC, dentro de SpringBoard)
+// =====================================================================
+
+// NSValue con un CGAffineTransform, para setear "transform" en bulk.
+// La estructura de 48 B (6 CGFloat) se pasa indirecta (por puntero) en arm64,
+// que es justo lo que hace r_msg2_main_raw.
+static uint64_t mt_transform_value(const double t[6])
+{
+    uint64_t cls = r_class("NSValue");
+    if (!cls) return 0;
+    return r_msg2_main_raw(cls, "valueWithCGAffineTransform:", t, sizeof(double) * 6,
+                           NULL, 0, NULL, 0, NULL, 0);
+}
+
+// 19. Sombra de Iconos: profundidad suave bajo cada icono. shadowOpacity/Radius/
+//     Color sobre la capa del _iconImageView. Requiere masksToBounds=NO.
+bool mytweaks_icons_shadow_in_session(double opacity, double radius,
+                                      double r, double g, double b)
+{
+    if (opacity < 0) opacity = 0; if (opacity > 1) opacity = 1;
+    if (radius < 0) radius = 0;
+    uint64_t col = mt_make_color(r, g, b, 1.0);
+    uint64_t cg  = col ? r_msg2_main(col, "CGColor", 0, 0, 0, 0) : 0;
+    uint64_t oNum = mt_num_from_double(opacity);
+    uint64_t rNum = mt_num_from_double(radius);
+    uint64_t no   = mt_num_from_double(0.0);
+    if (cg && oNum && rNum && no) {
+        const char *kps[4] = { "_iconImageView.layer.masksToBounds",
+                               "_iconImageView.layer.shadowColor",
+                               "_iconImageView.layer.shadowOpacity",
+                               "_iconImageView.layer.shadowRadius" };
+        const uint64_t vals[4] = { no, cg, oNum, rNum };
+        int bulk = mt_bulk_apply(kps, vals, 4);
+        if (bulk > 0) {
+            log_user("[MYTWEAKS] sombra (via rapida KVC): %d listas, op %.2f r %.1f.\n",
+                     bulk, opacity, radius);
+            return true;
+        }
+    }
+    log_user("[MYTWEAKS] sombra: via rapida no aplico.\n");
+    return false;
+}
+
+// 20. Inclinar Iconos: rotacion uniforme (grados) de todos los iconos.
+bool mytweaks_tilt_in_session(double degrees)
+{
+    double ang = degrees * M_PI / 180.0;
+    double c = cos(ang), s = sin(ang);
+    double t[6] = { c, s, -s, c, 0.0, 0.0 };
+    uint64_t v = mt_transform_value(t);
+    if (!v) { log_user("[MYTWEAKS] inclinar: sin NSValue.\n"); return false; }
+    const char *kps[1] = { "transform" };
+    const uint64_t vals[1] = { v };
+    int bulk = mt_bulk_apply(kps, vals, 1);
+    log_user("[MYTWEAKS] inclinar (via rapida KVC): %d listas, %.1f grados.\n",
+             bulk > 0 ? bulk : 0, degrees);
+    return bulk > 0;
+}
+
+// 21. Escalar Iconos: escala uniforme (factor) de todos los iconos.
+bool mytweaks_scale_in_session(double factor)
+{
+    if (factor < 0.2) factor = 0.2; if (factor > 2.0) factor = 2.0;
+    double t[6] = { factor, 0.0, 0.0, factor, 0.0, 0.0 };
+    uint64_t v = mt_transform_value(t);
+    if (!v) { log_user("[MYTWEAKS] escala: sin NSValue.\n"); return false; }
+    const char *kps[1] = { "transform" };
+    const uint64_t vals[1] = { v };
+    int bulk = mt_bulk_apply(kps, vals, 1);
+    log_user("[MYTWEAKS] escala (via rapida KVC): %d listas, x%.2f.\n",
+             bulk > 0 ? bulk : 0, factor);
+    return bulk > 0;
+}
+
+// 22. Restaurar Todo: devuelve los iconos a su estado normal SIN reiniciar.
+//     alpha=1, sin radio/recorte/borde/sombra, transform identidad, etiquetas
+//     visibles, y quita los overlays de tema que hayamos puesto. El "deshacer"
+//     que evita tener que reiniciar el equipo.
+bool mytweaks_reset_all_in_session(void)
+{
+    uint64_t one  = mt_num_from_double(1.0);
+    uint64_t zero = mt_num_from_double(0.0);
+    double idt[6] = { 1.0, 0.0, 0.0, 1.0, 0.0, 0.0 };
+    uint64_t idv = mt_transform_value(idt);
+    int bulk = -1;
+    if (one && zero && idv) {
+        const char *kps[6] = {
+            "_iconImageView.alpha",
+            "_iconImageView.layer.cornerRadius",
+            "_iconImageView.layer.masksToBounds",
+            "_iconImageView.layer.borderWidth",
+            "_iconImageView.layer.shadowOpacity",
+            "transform",
+        };
+        const uint64_t vals[6] = { one, zero, zero, zero, zero, idv };
+        bulk = mt_bulk_apply(kps, vals, 6);
+    }
+
+    // Overlays de tema + etiquetas ocultas: por-icono (con respiro).
+    static uint64_t icons[256];
+    int n = mt_all_icon_views(icons, 256);
+    int done = 0;
+    for (int i = 0; i < n; i++) {
+        mt_breathe(i);
+        uint64_t iiv = mt_icon_image_view(icons[i]);
+        if (iiv) mt_remove_overlays(iiv);
+        if (r_responds_main(icons[i], "setLabelHidden:")) {
+            r_msg2_main(icons[i], "setLabelHidden:", 0, 0, 0, 0);
+            if (r_responds_main(icons[i], "_updateLabel"))
+                r_msg2_main(icons[i], "_updateLabel", 0, 0, 0, 0);
+        }
+        done++;
+    }
+    log_user("[MYTWEAKS] restaurar: bulk=%d, %d iconos limpiados.\n", bulk, n);
+    return (bulk > 0) || (done > 0);
 }

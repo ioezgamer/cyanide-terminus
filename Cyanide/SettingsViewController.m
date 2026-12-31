@@ -17359,6 +17359,12 @@ static NSUInteger settings_tab_index_for_title(UITabBarController *tab, NSString
         // --- Extras ---
         @{ @"kind": @"button", @"title": @"Modo Zen (sin etiquetas)",    @"action": @"mytweaks-zen" },
         @{ @"kind": @"button", @"title": @"Dispersion Aleatoria",        @"action": @"mytweaks-scatter" },
+
+        // --- Nuevos (via rapida: aplican al instante, sin congelar) ---
+        @{ @"kind": @"button", @"title": @"Sombra bajo los Iconos",      @"action": @"mytweaks-shadow" },
+        @{ @"kind": @"button", @"title": @"Inclinar Iconos",             @"action": @"mytweaks-tilt" },
+        @{ @"kind": @"button", @"title": @"Escalar Iconos (85%)",        @"action": @"mytweaks-scale" },
+        @{ @"kind": @"button", @"title": @"Restaurar Todo (sin reiniciar)", @"action": @"mytweaks-reset" },
     ];
 }
 
@@ -21949,6 +21955,18 @@ void cyanide_present_contact(UIViewController *host)
                 } else if ([act isEqualToString:@"mytweaks-scatter"]) {
                     ok = mytweaks_scatter_in_session(0.06, 4.0);
                     msg = ok ? @"Iconos dispersados sutilmente. Respring para volver." : @"No se pudo dispersar los iconos.";
+                } else if ([act isEqualToString:@"mytweaks-shadow"]) {
+                    ok = mytweaks_icons_shadow_in_session(0.55, 8.0, 0.0, 0.0, 0.0);
+                    msg = ok ? @"Sombra suave bajo los iconos. Respring para volver." : @"No se pudo aplicar la sombra.";
+                } else if ([act isEqualToString:@"mytweaks-tilt"]) {
+                    ok = mytweaks_tilt_in_session(-8.0);
+                    msg = ok ? @"Iconos inclinados. Respring para volver." : @"No se pudo inclinar los iconos.";
+                } else if ([act isEqualToString:@"mytweaks-scale"]) {
+                    ok = mytweaks_scale_in_session(0.85);
+                    msg = ok ? @"Iconos a escala 85%. Respring para volver." : @"No se pudo escalar los iconos.";
+                } else if ([act isEqualToString:@"mytweaks-reset"]) {
+                    ok = mytweaks_reset_all_in_session();
+                    msg = ok ? @"Iconos restaurados (alpha, forma, borde, sombra, transform, etiquetas)." : @"No se pudo restaurar.";
                 }
             }
         } @finally {
