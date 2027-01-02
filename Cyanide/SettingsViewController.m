@@ -508,6 +508,13 @@ NSString * const kSettingsLockDurationValue   = @"LockDurationValue";
 NSString * const kSettingsDSDragCoefficientEnabled = @"DSDragCoefficientEnabled";
 NSString * const kSettingsDSDragCoefficientValue   = @"DSDragCoefficientValue";
 
+NSString * const kSettingsMTRoundIcons  = @"MTRoundIcons";
+NSString * const kSettingsMTGhostIcons  = @"MTGhostIcons";
+NSString * const kSettingsMTDimAll      = @"MTDimAll";
+NSString * const kSettingsMTIconShadow  = @"MTIconShadow";
+NSString * const kSettingsMTTiltIcons   = @"MTTiltIcons";
+NSString * const kSettingsMTScaleIcons  = @"MTScaleIcons";
+
 NSString * const kSettingsLayoutExtrasEnabled  = @"LayoutExtrasEnabled";
 NSString * const kSettingsLayoutHomeExtraLeft   = @"LayoutHomeExtraLeft";
 NSString * const kSettingsLayoutHomeExtraRight  = @"LayoutHomeExtraRight";
@@ -1570,6 +1577,12 @@ static NSSet<NSString *> *settings_springboard_oneshot_keys(void)
             kSettingsDSZeroBacklightFade,
             kSettingsDSDoubleTapToLock,
             kSettingsDSDragCoefficientEnabled,
+            kSettingsMTRoundIcons,
+            kSettingsMTGhostIcons,
+            kSettingsMTDimAll,
+            kSettingsMTIconShadow,
+            kSettingsMTTiltIcons,
+            kSettingsMTScaleIcons,
         ]];
     });
     return keys;
@@ -1861,6 +1874,12 @@ static NSArray<NSString *> *settings_rc_backed_tweak_keys(void)
             kSettingsDSZeroBacklightFade,
             kSettingsDSDoubleTapToLock,
             kSettingsDSDragCoefficientEnabled,
+            kSettingsMTRoundIcons,
+            kSettingsMTGhostIcons,
+            kSettingsMTDimAll,
+            kSettingsMTIconShadow,
+            kSettingsMTTiltIcons,
+            kSettingsMTScaleIcons,
             kSettingsLayoutExtrasEnabled,
             kSettingsSBToolsWithTweaks,
         ]];
@@ -4999,6 +5018,12 @@ typedef struct {
     bool zeroBacklightFade;
     bool doubleTapToLock;
     bool dragCoefficient;
+    bool roundIcons;
+    bool ghostIcons;
+    bool dimAll;
+    bool iconShadow;
+    bool tiltIcons;
+    bool scaleIcons;
 } SettingsDarkTweaksResult;
 
 static void settings_mark_dark_tweak_results(NSUserDefaults *d, SettingsDarkTweaksResult result,
@@ -5017,6 +5042,12 @@ static void settings_mark_dark_tweak_results(NSUserDefaults *d, SettingsDarkTwea
     mark(kSettingsDSZeroBacklightFade, result.zeroBacklightFade);
     mark(kSettingsDSDoubleTapToLock, result.doubleTapToLock);
     mark(kSettingsDSDragCoefficientEnabled, result.dragCoefficient);
+    mark(kSettingsMTRoundIcons, result.roundIcons);
+    mark(kSettingsMTGhostIcons, result.ghostIcons);
+    mark(kSettingsMTDimAll, result.dimAll);
+    mark(kSettingsMTIconShadow, result.iconShadow);
+    mark(kSettingsMTTiltIcons, result.tiltIcons);
+    mark(kSettingsMTScaleIcons, result.scaleIcons);
 }
 
 static bool settings_dark_tweaks_result_all_ok(SettingsDarkTweaksResult result)
@@ -5030,7 +5061,13 @@ static bool settings_dark_tweaks_result_all_ok(SettingsDarkTweaksResult result)
            result.zeroWakeAnimation &&
            result.zeroBacklightFade &&
            result.doubleTapToLock &&
-           result.dragCoefficient;
+           result.dragCoefficient &&
+           result.roundIcons &&
+           result.ghostIcons &&
+           result.dimAll &&
+           result.iconShadow &&
+           result.tiltIcons &&
+           result.scaleIcons;
 }
 
 // The DarkSword switches with the tweak each one journals its undo under.
@@ -5073,6 +5110,12 @@ static const char *settings_dark_tweak_title(NSString *key)
         kSettingsDSZeroBacklightFade: @"Zero Backlight Fade",
         kSettingsDSDoubleTapToLock: @"Double Tap to Lock",
         kSettingsDSDragCoefficientEnabled: @"Drag Coefficient",
+        kSettingsMTRoundIcons: @"Round Icons",
+        kSettingsMTGhostIcons: @"Ghost Icons",
+        kSettingsMTDimAll: @"Dim All Icons",
+        kSettingsMTIconShadow: @"Icon Shadow",
+        kSettingsMTTiltIcons: @"Tilt Icons",
+        kSettingsMTScaleIcons: @"Scale Icons",
     };
     return [titles[key] ?: key UTF8String];
 }
@@ -5114,6 +5157,12 @@ static SettingsDarkTweaksResult settings_apply_dark_tweaks_from_defaults_locked(
     BOOL zeroBacklightFade = on(kSettingsDSZeroBacklightFade);
     BOOL doubleTapToLock = on(kSettingsDSDoubleTapToLock);
     BOOL dragCoefficientEnabled = on(kSettingsDSDragCoefficientEnabled);
+    BOOL roundIcons = on(kSettingsMTRoundIcons);
+    BOOL ghostIcons = on(kSettingsMTGhostIcons);
+    BOOL dimAll = on(kSettingsMTDimAll);
+    BOOL iconShadow = on(kSettingsMTIconShadow);
+    BOOL tiltIcons = on(kSettingsMTTiltIcons);
+    BOOL scaleIcons = on(kSettingsMTScaleIcons);
     SettingsDarkTweaksResult result = {
         .disableAppLibrary = true,
         .disableIconFlyIn = true,
@@ -5124,6 +5173,12 @@ static SettingsDarkTweaksResult settings_apply_dark_tweaks_from_defaults_locked(
         .zeroBacklightFade = true,
         .doubleTapToLock = true,
         .dragCoefficient = true,
+        .roundIcons = true,
+        .ghostIcons = true,
+        .dimAll = true,
+        .iconShadow = true,
+        .tiltIcons = true,
+        .scaleIcons = true,
     };
 
     printf("[DST] apply appLib=%d flyIn=%d dots=%d dockBg=%d pageDots=%d wake=%d backlight=%d dblTap=%d drag=%d\n",
@@ -5172,6 +5227,30 @@ static SettingsDarkTweaksResult settings_apply_dark_tweaks_from_defaults_locked(
     if (dragCoefficientEnabled) {
         result.any = true;
         result.dragCoefficient = darksword_drag_coefficient_apply(settings_drag_coefficient_value(d));
+    }
+    if (roundIcons) {
+        result.any = true;
+        result.roundIcons = mytweaks_round_icons_in_session(0);
+    }
+    if (ghostIcons) {
+        result.any = true;
+        result.ghostIcons = mytweaks_icons_ghost_in_session(0.5);
+    }
+    if (dimAll) {
+        result.any = true;
+        result.dimAll = mytweaks_icons_dim_in_session(0.6);
+    }
+    if (iconShadow) {
+        result.any = true;
+        result.iconShadow = mytweaks_icons_shadow_in_session(0.5, 4.0, 0, 0, 0);
+    }
+    if (tiltIcons) {
+        result.any = true;
+        result.tiltIcons = mytweaks_tilt_in_session(5.0);
+    }
+    if (scaleIcons) {
+        result.any = true;
+        result.scaleIcons = mytweaks_scale_in_session(0.85);
     }
     return result;
 }
@@ -17527,7 +17606,14 @@ static NSUInteger settings_tab_index_for_title(UITabBarController *tab, NSString
 
 - (NSArray<NSDictionary *> *)darkSwordTweakRows
 {
-    return @[];
+    return @[
+        @{ @"kind": @"toggle", @"key": kSettingsMTRoundIcons,  @"title": @"Round Icons" },
+        @{ @"kind": @"toggle", @"key": kSettingsMTGhostIcons,  @"title": @"Ghost Icons" },
+        @{ @"kind": @"toggle", @"key": kSettingsMTDimAll,       @"title": @"Dim All Icons" },
+        @{ @"kind": @"toggle", @"key": kSettingsMTIconShadow,   @"title": @"Icon Shadow" },
+        @{ @"kind": @"toggle", @"key": kSettingsMTTiltIcons,    @"title": @"Tilt Icons" },
+        @{ @"kind": @"toggle", @"key": kSettingsMTScaleIcons,   @"title": @"Scale Icons" },
+    ];
 }
 
 - (NSArray<NSDictionary *> *)lockScreenDurationRows
