@@ -9958,6 +9958,16 @@ static BOOL settings_key_is_dark_tweak(NSString *key)
            [key isEqualToString:kSettingsMTScaleIcons];
 }
 
+static BOOL settings_key_is_mt_tweak(NSString *key)
+{
+    return [key isEqualToString:kSettingsMTRoundIcons] ||
+           [key isEqualToString:kSettingsMTGhostIcons] ||
+           [key isEqualToString:kSettingsMTDimAll] ||
+           [key isEqualToString:kSettingsMTIconShadow] ||
+           [key isEqualToString:kSettingsMTTiltIcons] ||
+           [key isEqualToString:kSettingsMTScaleIcons];
+}
+
 static BOOL settings_key_affects_package_state(NSString *key)
 {
     return [settings_rc_backed_tweak_keys() containsObject:key];
@@ -10438,9 +10448,40 @@ static void settings_schedule_live_apply_for_key(NSString *key)
     }
 
 
+    if (settings_key_is_mt_tweak(key)) {
+        if (![d boolForKey:key]) return;
+        __block UIBackgroundTaskIdentifier bgTask = [[UIApplication sharedApplication]
+            beginBackgroundTaskWithName:@"Icon Tweaks" expirationHandler:^{ }];
+        __block BOOL prevIdle = UIApplication.sharedApplication.idleTimerDisabled;
+        UIApplication.sharedApplication.idleTimerDisabled = YES;
+        NSString *mtKey = [key copy];
+        dispatch_async(dispatch_get_global_queue(QOS_CLASS_USER_INITIATED, 0), ^{
+            @synchronized (settings_rc_lock()) {
+                if (!settings_cleanup_in_progress()) {
+                    if (!g_springboard_rc_ready) {
+                        settings_ensure_kexploit();
+                        settings_ensure_springboard_remote_call_locked();
+                    }
+                    if (g_springboard_rc_ready) {
+                        NSSet<NSString *> *onlyKeys = [NSSet setWithObject:mtKey];
+                        SettingsDarkTweaksResult result = settings_apply_dark_tweaks_from_defaults_locked(d, onlyKeys);
+                        bool ok = settings_dark_tweaks_result_all_ok(result);
+                        settings_mark_dark_tweak_results(d, result, onlyKeys);
+                        printf("[SETTINGS] Icon Tweak %s applied=%d\n", mtKey.UTF8String, ok);
+                    }
+                }
+            }
+            dispatch_async(dispatch_get_main_queue(), ^{
+                UIApplication.sharedApplication.idleTimerDisabled = prevIdle;
+                if (bgTask != UIBackgroundTaskInvalid)
+                    [[UIApplication sharedApplication] endBackgroundTask:bgTask];
+            });
+        });
+        return;
+    }
+
     if (settings_key_is_dark_tweak(key)) {
         if (!g_springboard_rc_ready) return;
-        // Just this switch, not every DarkSword tweak.
         NSString *switchKey = [key isEqualToString:kSettingsDSDragCoefficientValue]
             ? kSettingsDSDragCoefficientEnabled : key;
         NSSet<NSString *> *onlyKeys = [NSSet setWithObject:switchKey];
