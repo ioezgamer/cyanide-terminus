@@ -485,7 +485,7 @@ static bool mt_apply_breathing(double scaleDelta, double opacityDelta, double du
         for (int i = 0; i < ni; i++) {
             total++;
             mt_breathe(total);
-            if (remote_call_duo_session_lost()) { log_user("[MYTWEAKS] latido: sesion perdida.\n"); goto done_breathing; }
+            if (remote_call_duo_session_lost(NULL)) { log_user("[MYTWEAKS] latido: sesion perdida.\n"); goto done_breathing; }
             uint64_t iiv = mt_icon_image_view(icons[i]);
             if (!iiv || !r_responds_main(iiv, "layer")) continue;
             uint64_t layer = r_msg2_main(iiv, "layer", 0, 0, 0, 0);
@@ -731,7 +731,7 @@ bool mytweaks_glass_folders_tint_in_session(double r, double g, double b, double
     int folders = 0, done = 0;
     for (int i = 0; i < n; i++) {
         mt_breathe(i);
-        if (remote_call_duo_session_lost()) { log_user("[MYTWEAKS] vidrio carpetas: sesion perdida.\n"); break; }
+        if (remote_call_duo_session_lost(NULL)) { log_user("[MYTWEAKS] vidrio carpetas: sesion perdida.\n"); break; }
         uint64_t image = r_ivar_value(icons[i], "_iconImageView");
         if (!r_is_objc_ptr(image) || !(folderCls && (r_msg2_main(image, "isKindOfClass:", folderCls, 0, 0, 0) & 0xff)))
             continue;
@@ -768,7 +768,7 @@ bool mytweaks_icons_tint_overlay_in_session(double r, double g, double b, double
     int done = 0;
     for (int i = 0; i < n; i++) {
         mt_breathe(i);
-        if (remote_call_duo_session_lost()) { log_user("[MYTWEAKS] overlay: sesion perdida.\n"); break; }
+        if (remote_call_duo_session_lost(NULL)) { log_user("[MYTWEAKS] overlay: sesion perdida.\n"); break; }
         uint64_t iiv = mt_icon_image_view(icons[i]);
         if (!iiv) continue;
         if (sz <= 0.0) sz = mt_icon_side(iiv);
@@ -884,7 +884,7 @@ bool mytweaks_zen_mode_in_session(double dim)
     int done = 0;
     for (int i = 0; i < n; i++) {
         mt_breathe(i);
-        if (remote_call_duo_session_lost()) { log_user("[MYTWEAKS] zen: sesion perdida.\n"); break; }
+        if (remote_call_duo_session_lost(NULL)) { log_user("[MYTWEAKS] zen: sesion perdida.\n"); break; }
         if (r_responds_main(icons[i], "setLabelHidden:")) {
             r_msg2_main(icons[i], "setLabelHidden:", 1, 0, 0, 0);
             if (r_responds_main(icons[i], "_updateLabel"))
@@ -909,7 +909,7 @@ bool mytweaks_scatter_in_session(double angAmp, double transAmp)
     int done = 0;
     for (int i = 0; i < n; i++) {
         mt_breathe(i);
-        if (remote_call_duo_session_lost()) { log_user("[MYTWEAKS] dispersion: sesion perdida.\n"); break; }
+        if (remote_call_duo_session_lost(NULL)) { log_user("[MYTWEAKS] dispersion: sesion perdida.\n"); break; }
         if (!r_responds_main(icons[i], "setTransform:")) continue;
         double ang = ((double)arc4random_uniform(2001) / 1000.0 - 1.0) * angAmp;
         double tx  = ((double)arc4random_uniform(2001) / 1000.0 - 1.0) * transAmp;
@@ -1028,7 +1028,7 @@ bool mytweaks_reset_all_in_session(void)
     int done = 0;
     for (int i = 0; i < n; i++) {
         mt_breathe(i);
-        if (remote_call_duo_session_lost()) { log_user("[MYTWEAKS] restaurar: sesion perdida.\n"); break; }
+        if (remote_call_duo_session_lost(NULL)) { log_user("[MYTWEAKS] restaurar: sesion perdida.\n"); break; }
         uint64_t iiv = mt_icon_image_view(icons[i]);
         if (iiv) {
             mt_remove_overlays(iiv);
@@ -1221,7 +1221,7 @@ static bool mt_apply_anim_all(uint64_t anim, const char *key, double timeOffsetS
         for (int i = 0; i < ni; i++) {
             total++;
             mt_breathe(total);
-            if (remote_call_duo_session_lost()) { log_user("[MYTWEAKS] efecto '%s': sesion perdida.\n", key); goto done_anim; }
+            if (remote_call_duo_session_lost(NULL)) { log_user("[MYTWEAKS] efecto '%s': sesion perdida.\n", key); goto done_anim; }
             uint64_t iiv = mt_icon_image_view(icons[i]);
             if (!iiv || !r_responds_main(iiv, "layer")) continue;
             uint64_t layer = r_msg2_main(iiv, "layer", 0, 0, 0, 0);
@@ -1295,7 +1295,7 @@ bool mytweaks_labels_fade_in_session(double alpha)
     int done = 0;
     for (int i = 0; i < n; i++) {
         mt_breathe(i);
-        if (remote_call_duo_session_lost()) { log_user("[MYTWEAKS] etiquetas: sesion perdida.\n"); break; }
+        if (remote_call_duo_session_lost(NULL)) { log_user("[MYTWEAKS] etiquetas: sesion perdida.\n"); break; }
         uint64_t lbl = mt_icon_label_view(icons[i]);
         if (!lbl || !r_responds_main(lbl, "setAlpha:")) continue;
         r_msg2_main_raw(lbl, "setAlpha:", &alpha, sizeof(alpha), NULL, 0, NULL, 0, NULL, 0);
