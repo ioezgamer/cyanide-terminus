@@ -228,49 +228,8 @@ bool mytweaks_round_icons_in_session(double radius)
         }
     }
 
-    // Fallback por-icono (con respiro).
-    static uint64_t lists[64];
-    int nLists = mt_home_list_views(lists, 64);
-    // Incluir el dock (sus SBIconView tambien).
-    uint64_t rootView = mt_root_folder_view();
-    uint64_t dock = r_is_objc_ptr(rootView) && r_responds_main(rootView, "dockListView")
-        ? r_msg2_main(rootView, "dockListView", 0, 0, 0, 0) : 0;
-    if (r_is_objc_ptr(dock) && nLists < 64) lists[nLists++] = dock;
-    if (nLists <= 0) { log_user("[MYTWEAKS] iconos: sin listas.\n"); return false; }
-
-    uint64_t iconViewCls = r_class("SBIconView");
-    static uint64_t icons[256];
-    int total = 0, done = 0;
-    for (int l = 0; l < nLists; l++) {
-        int ni = sb_collect_views_main(lists[l], iconViewCls, icons, 256);
-        for (int i = 0; i < ni; i++) {
-            total++;
-            mt_breathe(total);
-            uint64_t iiv = mt_icon_image_view(icons[i]);
-            if (!iiv || !r_responds_main(iiv, "layer")) continue;
-            uint64_t layer = r_msg2_main(iiv, "layer", 0, 0, 0, 0);
-            if (!r_is_objc_ptr(layer)) continue;
-
-            double rad = radius;
-            if (rad <= 0.0) {   // auto: ~22.5% del ancho
-                struct { double x, y, w, h; } b = {0};
-                if (r_responds_main(layer, "bounds") &&
-                    r_msg2_main_struct_ret(layer, "bounds", &b, sizeof(b),
-                        NULL,0,NULL,0,NULL,0,NULL,0) && b.w > 0.0)
-                    rad = b.w * 0.225;
-                else
-                    rad = 15.0;
-            }
-            r_msg2_main_raw(layer, "setCornerRadius:", &rad, sizeof(rad),
-                            NULL, 0, NULL, 0, NULL, 0);
-            bool ok = r_last_main_ok();
-            if (r_responds_main(layer, "setMasksToBounds:"))
-                r_msg2_main(layer, "setMasksToBounds:", 1, 0, 0, 0);
-            if (ok) done++;
-        }
-    }
-    log_user("[MYTWEAKS] iconos: %d/%d con esquinas redondas.\n", done, total);
-    return done > 0;
+    log_user("[MYTWEAKS] iconos redondos: via rapida KVC no aplico.\n");
+    return false;
 }
 
 // =====================================================================
@@ -526,6 +485,7 @@ static bool mt_apply_breathing(double scaleDelta, double opacityDelta, double du
         for (int i = 0; i < ni; i++) {
             total++;
             mt_breathe(total);
+            if (remote_call_duo_session_lost()) { log_user("[MYTWEAKS] latido: sesion perdida.\n"); goto done_breathing; }
             uint64_t iiv = mt_icon_image_view(icons[i]);
             if (!iiv || !r_responds_main(iiv, "layer")) continue;
             uint64_t layer = r_msg2_main(iiv, "layer", 0, 0, 0, 0);
@@ -535,6 +495,7 @@ static bool mt_apply_breathing(double scaleDelta, double opacityDelta, double du
             if (r_last_main_ok()) done++;
         }
     }
+    done_breathing:
     log_user("[MYTWEAKS] latido: %d/%d iconos animados (scale+%.3f, op%.3f, %.1fs).\n",
              done, total, scaleDelta, opacityDelta, dur);
     return done > 0;
@@ -634,11 +595,11 @@ static int mt_all_icon_views(uint64_t *out, int cap)
 // entre respiros SpringBoard puede cambiar; si navegas fuerte justo mientras
 // aplica, hay un riesgo bajo de respring (recuperable). Sin esto queda 100%
 // bloqueado hasta terminar.
-#define MT_BREATHE_EVERY 8
+#define MT_BREATHE_EVERY 4
 static void mt_breathe(int processed)
 {
     if (processed > 0 && (processed % MT_BREATHE_EVERY) == 0)
-        remote_call_run_main_loop(16);   // ~1 frame a SpringBoard
+        remote_call_run_main_loop(32);   // ~2 frames a SpringBoard
 }
 
 // Quita overlays de tema que hayamos puesto antes (idempotencia al re-aplicar).
@@ -770,6 +731,7 @@ bool mytweaks_glass_folders_tint_in_session(double r, double g, double b, double
     int folders = 0, done = 0;
     for (int i = 0; i < n; i++) {
         mt_breathe(i);
+        if (remote_call_duo_session_lost()) { log_user("[MYTWEAKS] vidrio carpetas: sesion perdida.\n"); break; }
         uint64_t image = r_ivar_value(icons[i], "_iconImageView");
         if (!r_is_objc_ptr(image) || !(folderCls && (r_msg2_main(image, "isKindOfClass:", folderCls, 0, 0, 0) & 0xff)))
             continue;
@@ -806,9 +768,10 @@ bool mytweaks_icons_tint_overlay_in_session(double r, double g, double b, double
     int done = 0;
     for (int i = 0; i < n; i++) {
         mt_breathe(i);
+        if (remote_call_duo_session_lost()) { log_user("[MYTWEAKS] overlay: sesion perdida.\n"); break; }
         uint64_t iiv = mt_icon_image_view(icons[i]);
         if (!iiv) continue;
-        if (sz <= 0.0) sz = mt_icon_side(iiv);   // tamano leido del primer icono
+        if (sz <= 0.0) sz = mt_icon_side(iiv);
         if (mt_tint_overlay_on_image(iiv, col, sz)) done++;
     }
     log_user("[MYTWEAKS] overlay de tema: %d/%d iconos (rgba %.2f,%.2f,%.2f,%.2f).\n", done, n, r, g, b, a);
@@ -843,33 +806,8 @@ bool mytweaks_icons_frame_in_session(double width, double r, double g, double b,
         }
     }
 
-    // Fallback por-icono (con respiro).
-    static uint64_t icons[256];
-    int n = mt_all_icon_views(icons, 256);
-    if (n <= 0) { log_user("[MYTWEAKS] marco: sin iconos.\n"); return false; }
-    int done = 0;
-    for (int i = 0; i < n; i++) {
-        mt_breathe(i);
-        uint64_t iiv = mt_icon_image_view(icons[i]);
-        if (!iiv || !r_responds_main(iiv, "layer")) continue;
-        uint64_t layer = r_msg2_main(iiv, "layer", 0, 0, 0, 0);
-        if (!r_is_objc_ptr(layer)) continue;
-        double rad = radius;
-        if (rad <= 0.0) {
-            struct { double x, y, w, h; } bn = {0};
-            if (r_msg2_main_struct_ret(layer, "bounds", &bn, sizeof(bn),
-                                       NULL, 0, NULL, 0, NULL, 0, NULL, 0) && bn.w > 0.0)
-                rad = bn.w * 0.225;
-            else rad = 14.0;
-        }
-        r_msg2_main_raw(layer, "setCornerRadius:", &rad, sizeof(rad), NULL, 0, NULL, 0, NULL, 0);
-        r_msg2_main(layer, "setMasksToBounds:", 1, 0, 0, 0);
-        r_msg2_main_raw(layer, "setBorderWidth:", &width, sizeof(width), NULL, 0, NULL, 0, NULL, 0);
-        if (cg) r_msg2_main(layer, "setBorderColor:", cg, 0, 0, 0);
-        if (r_last_main_ok()) done++;
-    }
-    log_user("[MYTWEAKS] marco: %d/%d iconos (ancho %.1f).\n", done, n, width);
-    return done > 0;
+    log_user("[MYTWEAKS] marco: via rapida KVC no aplico.\n");
+    return false;
 }
 
 // 14. Iconos Fantasma: opacidad fija del _iconImageView.
@@ -883,19 +821,8 @@ bool mytweaks_icons_ghost_in_session(double opacity)
         log_user("[MYTWEAKS] fantasma (via rapida KVC): %d listas a %.2f.\n", bulk, opacity);
         return true;
     }
-    static uint64_t icons[256];
-    int n = mt_all_icon_views(icons, 256);
-    if (n <= 0) { log_user("[MYTWEAKS] fantasma: sin iconos.\n"); return false; }
-    int done = 0;
-    for (int i = 0; i < n; i++) {
-        mt_breathe(i);
-        uint64_t iiv = mt_icon_image_view(icons[i]);
-        if (!iiv || !r_responds_main(iiv, "setAlpha:")) continue;
-        r_msg2_main_raw(iiv, "setAlpha:", &opacity, sizeof(opacity), NULL, 0, NULL, 0, NULL, 0);
-        if (r_last_main_ok()) done++;
-    }
-    log_user("[MYTWEAKS] fantasma (por-icono): %d/%d a %.2f.\n", done, n, opacity);
-    return done > 0;
+    log_user("[MYTWEAKS] fantasma: via rapida KVC no aplico.\n");
+    return false;
 }
 
 // ---------------------------------------------------------------------
@@ -957,6 +884,7 @@ bool mytweaks_zen_mode_in_session(double dim)
     int done = 0;
     for (int i = 0; i < n; i++) {
         mt_breathe(i);
+        if (remote_call_duo_session_lost()) { log_user("[MYTWEAKS] zen: sesion perdida.\n"); break; }
         if (r_responds_main(icons[i], "setLabelHidden:")) {
             r_msg2_main(icons[i], "setLabelHidden:", 1, 0, 0, 0);
             if (r_responds_main(icons[i], "_updateLabel"))
@@ -981,6 +909,7 @@ bool mytweaks_scatter_in_session(double angAmp, double transAmp)
     int done = 0;
     for (int i = 0; i < n; i++) {
         mt_breathe(i);
+        if (remote_call_duo_session_lost()) { log_user("[MYTWEAKS] dispersion: sesion perdida.\n"); break; }
         if (!r_responds_main(icons[i], "setTransform:")) continue;
         double ang = ((double)arc4random_uniform(2001) / 1000.0 - 1.0) * angAmp;
         double tx  = ((double)arc4random_uniform(2001) / 1000.0 - 1.0) * transAmp;
@@ -1094,12 +1023,12 @@ bool mytweaks_reset_all_in_session(void)
         bulk = mt_bulk_apply(kps, vals, 7);
     }
 
-    // Overlays de tema + etiquetas ocultas: por-icono (con respiro).
     static uint64_t icons[256];
     int n = mt_all_icon_views(icons, 256);
     int done = 0;
     for (int i = 0; i < n; i++) {
         mt_breathe(i);
+        if (remote_call_duo_session_lost()) { log_user("[MYTWEAKS] restaurar: sesion perdida.\n"); break; }
         uint64_t iiv = mt_icon_image_view(icons[i]);
         if (iiv) {
             mt_remove_overlays(iiv);
@@ -1111,7 +1040,7 @@ bool mytweaks_reset_all_in_session(void)
             if (r_responds_main(icons[i], "_updateLabel"))
                 r_msg2_main(icons[i], "_updateLabel", 0, 0, 0, 0);
         }
-        uint64_t lbl = mt_icon_label_view(icons[i]);   // deshacer Atenuar Etiquetas
+        uint64_t lbl = mt_icon_label_view(icons[i]);
         if (lbl && r_responds_main(lbl, "setAlpha:")) {
             double one_d = 1.0;
             r_msg2_main_raw(lbl, "setAlpha:", &one_d, sizeof(one_d), NULL, 0, NULL, 0, NULL, 0);
@@ -1292,6 +1221,7 @@ static bool mt_apply_anim_all(uint64_t anim, const char *key, double timeOffsetS
         for (int i = 0; i < ni; i++) {
             total++;
             mt_breathe(total);
+            if (remote_call_duo_session_lost()) { log_user("[MYTWEAKS] efecto '%s': sesion perdida.\n", key); goto done_anim; }
             uint64_t iiv = mt_icon_image_view(icons[i]);
             if (!iiv || !r_responds_main(iiv, "layer")) continue;
             uint64_t layer = r_msg2_main(iiv, "layer", 0, 0, 0, 0);
@@ -1304,6 +1234,7 @@ static bool mt_apply_anim_all(uint64_t anim, const char *key, double timeOffsetS
             if (r_last_main_ok()) done++;
         }
     }
+    done_anim:
     log_user("[MYTWEAKS] efecto '%s': %d/%d iconos.\n", key, done, total);
     return done > 0;
 }
@@ -1364,6 +1295,7 @@ bool mytweaks_labels_fade_in_session(double alpha)
     int done = 0;
     for (int i = 0; i < n; i++) {
         mt_breathe(i);
+        if (remote_call_duo_session_lost()) { log_user("[MYTWEAKS] etiquetas: sesion perdida.\n"); break; }
         uint64_t lbl = mt_icon_label_view(icons[i]);
         if (!lbl || !r_responds_main(lbl, "setAlpha:")) continue;
         r_msg2_main_raw(lbl, "setAlpha:", &alpha, sizeof(alpha), NULL, 0, NULL, 0, NULL, 0);
