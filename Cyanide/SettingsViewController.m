@@ -10455,38 +10455,53 @@ static void settings_schedule_live_apply_for_key(NSString *key)
         __block BOOL prevIdle = UIApplication.sharedApplication.idleTimerDisabled;
         UIApplication.sharedApplication.idleTimerDisabled = YES;
         NSString *mtKey = [key copy];
-        log_user("[ICON-TWEAKS] %s → %s\n", mtKey.UTF8String, switchedOn ? "ON" : "OFF");
+        log_user("[ICON-TWEAKS] %s → %s — wait, don't leave the app...\n",
+                 mtKey.UTF8String, switchedOn ? "ON" : "OFF");
         dispatch_async(dispatch_get_global_queue(QOS_CLASS_USER_INITIATED, 0), ^{
-            if (!settings_ensure_kexploit()) {
-                log_user("[ICON-TWEAKS] No kernel access. Run the chain first.\n");
+            __block BOOL ok = NO;
+            __block NSString *msg = @"Icon Tweak could not be applied.";
+            BOOL got = settings_try_claim_actions_lock("Icon Tweaks",
+                          "[ICON-TWEAKS] Another action is already running.");
+            if (!got) {
+                msg = @"Another action is running. Try again when it finishes.";
             } else {
-                @synchronized (settings_rc_lock()) {
-                    BOOL canProceed = !settings_cleanup_in_progress();
-                    if (!canProceed) {
-                        log_user("[ICON-TWEAKS] Cleanup in progress, try again.\n");
-                    }
-                    if (canProceed && !g_springboard_rc_ready) {
-                        log_user("[ICON-TWEAKS] Opening SpringBoard session...\n");
-                        canProceed = settings_ensure_springboard_remote_call_locked();
-                        if (canProceed)
-                            log_user("[ICON-TWEAKS] SpringBoard session ready.\n");
-                        else
-                            log_user("[ICON-TWEAKS] Could not open SpringBoard session.\n");
-                    }
-                    if (canProceed && g_springboard_rc_ready) {
-                        NSSet<NSString *> *onlyKeys = [NSSet setWithObject:mtKey];
-                        if (switchedOn) {
-                            SettingsDarkTweaksResult result = settings_apply_dark_tweaks_from_defaults_locked(d, onlyKeys);
-                            bool ok = settings_dark_tweaks_result_all_ok(result);
-                            settings_mark_dark_tweak_results(d, result, onlyKeys);
-                            log_user("[ICON-TWEAKS] %s %s\n", mtKey.UTF8String,
-                                     ok ? "applied OK" : "FAILED");
-                        } else {
-                            settings_undo_disabled_dark_tweaks_locked(d, onlyKeys);
+                @try {
+                    if (!settings_ensure_kexploit()) {
+                        msg = @"No kernel access. Run the chain and try again.";
+                        log_user("[ICON-TWEAKS] No kernel access.\n");
+                    } else {
+                        @synchronized (settings_rc_lock()) {
+                            if (settings_cleanup_in_progress()) {
+                                msg = @"Cleanup in progress, try again.";
+                            } else if (!g_springboard_rc_ready &&
+                                       !settings_ensure_springboard_remote_call_locked()) {
+                                msg = @"Could not open SpringBoard session. "
+                                      @"Restart the phone and try again.";
+                                log_user("[ICON-TWEAKS] SpringBoard session failed.\n");
+                            } else {
+                                NSSet<NSString *> *onlyKeys = [NSSet setWithObject:mtKey];
+                                if (switchedOn) {
+                                    SettingsDarkTweaksResult result =
+                                        settings_apply_dark_tweaks_from_defaults_locked(d, onlyKeys);
+                                    ok = settings_dark_tweaks_result_all_ok(result);
+                                    settings_mark_dark_tweak_results(d, result, onlyKeys);
+                                    msg = ok ? @"Icon Tweak applied! Go to home screen to see it."
+                                             : @"Icon Tweak failed to apply.";
+                                    log_user("[ICON-TWEAKS] %s %s\n", mtKey.UTF8String,
+                                             ok ? "applied OK ✓" : "FAILED ✗");
+                                } else {
+                                    settings_undo_disabled_dark_tweaks_locked(d, onlyKeys);
+                                    ok = YES;
+                                    msg = @"Icon Tweak removed.";
+                                }
+                            }
                         }
                     }
+                } @finally {
+                    settings_release_actions_lock();
                 }
             }
+            settings_post_actions_complete_async(ok, msg);
             dispatch_async(dispatch_get_main_queue(), ^{
                 UIApplication.sharedApplication.idleTimerDisabled = prevIdle;
                 if (bgTask != UIBackgroundTaskInvalid)
