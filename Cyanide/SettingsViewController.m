@@ -18387,52 +18387,14 @@ static const NSInteger kPasscodePreviewRow = 1;
 {
     return @[
         @{ @"title": @"Launch Options",     @"icon": @"bolt.fill",                          @"color": [UIColor systemRedColor],    @"section": @(SectionLaunch) },
-        @{ @"title": @"SBCustomizer",       @"icon": @"square.grid.3x3.fill",                @"color": [UIColor systemBlueColor],   @"section": @(SectionSBC) },
-        @{ @"title": @"StatBar",            @"icon": @"thermometer.medium",                  @"color": [UIColor systemRedColor],    @"section": @(SectionStatBar) },
-        @{ @"title": @"NSBar",              @"icon": @"network",                             @"color": [UIColor systemBlueColor],   @"section": @(SectionNSBar) },
-        @{ @"title": @"NiceBar Lite",       @"icon": @"textformat.size",                     @"color": [UIColor systemTealColor],   @"section": @(SectionNiceBarLite) },
-        @{ @"title": @"Axon Lite",          @"icon": @"bell.badge.fill",                     @"color": [UIColor systemRedColor],    @"section": @(SectionAxonLite) },
-#if CYANIDE_EXPERIMENTAL_TWEAKS_AVAILABLE
-        @{ @"title": @"FastLockX Lite",     @"icon": @"lock.open.fill",                      @"color": [UIColor systemGreenColor],  @"section": @(SectionFastLockXLite) },
-#endif
-        @{ @"title": @"Gravity Lite",       @"icon": @"arrow.down.circle.fill",              @"color": [UIColor systemGreenColor],  @"section": @(SectionGravityLite) },
-        @{ @"title": @"App Switcher Grid",  @"icon": @"square.grid.2x2.fill",                @"color": [UIColor systemOrangeColor], @"section": @(SectionAppSwitcherGrid) },
-        @{ @"title": @"iPad Dock",          @"icon": @"dock.rectangle",                      @"color": [UIColor systemBlueColor],   @"section": @(SectionFloatingDock) },
-        @{ @"title": @"Auto-Close Switcher Cards", @"icon": @"rectangle.stack.badge.minus",  @"color": [UIColor systemRedColor],    @"section": @(SectionSwitcherAutoClose) },
-        @{ @"title": @"Carrier Alias",      @"icon": @"simcard.2",                           @"color": [UIColor systemGreenColor],  @"section": @(SectionCarrierAlias) },
-        @{ @"title": @"Cylinder",           @"icon": @"cube.transparent",                    @"color": [UIColor systemIndigoColor], @"section": @(SectionCylinder) },
-        @{ @"title": @"Mis Tweaks",         @"icon": @"wand.and.stars",                      @"color": [UIColor systemPinkColor],   @"section": @(SectionMyTweaks) },
         @{ @"title": @"Icon Tweaks",        @"icon": @"sparkles",                            @"color": [UIColor systemTealColor],   @"section": @(SectionDarkSwordTweaks) },
-        @{ @"title": @"Location Simulator", @"icon": @"location.fill",                       @"color": [UIColor systemGreenColor],  @"section": @(SectionLocationSim) },
-        @{ @"title": @"SnowBoard Lite",     @"icon": @"square.stack.3d.up.fill",             @"color": [UIColor systemCyanColor],   @"section": @(SectionSnowBoardLite) },
-        @{ @"title": @"LiveWP",             @"icon": @"play.rectangle.fill",                 @"color": [UIColor systemPurpleColor], @"section": @(SectionLiveWP) },
-        @{ @"title": @"QuickLoader",        @"icon": @"bolt.fill",                           @"color": [UIColor systemYellowColor], @"section": @(SectionQuickLoader) },
-        @{ @"title": @"RepoTweaks",         @"icon": @"tray.and.arrow.down.fill",            @"color": [UIColor systemBlueColor],   @"section": @(SectionRepoTweaks) },
-        @{ @"title": @"Powercuff",          @"icon": @"bolt.slash.fill",                     @"color": [UIColor systemOrangeColor], @"section": @(SectionPowercuff) },
-        @{ @"title": @"Drag Coefficient",   @"icon": @"dial.medium.fill",                    @"color": [UIColor systemIndigoColor], @"section": @(SectionDragCoefficient) },
-        @{ @"title": @"Home Layout Extras", @"icon": @"square.dashed.inset.filled",          @"color": [UIColor systemPurpleColor], @"section": @(SectionLayoutExtras) },
+        @{ @"title": @"Mis Tweaks",         @"icon": @"wand.and.stars",                      @"color": [UIColor systemPinkColor],   @"section": @(SectionMyTweaks) },
     ];
 }
 
 - (NSArray<NSDictionary *> *)allOneTimeBundleRows
 {
-    NSArray<NSDictionary *> *rows = @[
-        @{ @"title": @"Lock Screen Timeout", @"icon": @"lock.rectangle.on.rectangle",       @"color": [UIColor systemIndigoColor], @"section": @(SectionLockScreenDuration) },
-        @{ @"title": @"Automation Banners", @"icon": @"bell.slash.fill",      @"color": [UIColor systemOrangeColor], @"section": @(SectionAutomationBanners) },
-        @{ @"title": @"Passcode Style",     @"icon": @"circle.grid.3x3.fill",                @"color": [UIColor systemPinkColor],   @"section": @(SectionPasscodeTheme) },
-        @{ @"title": @"OTA Updates",       @"icon": @"icloud.slash.fill",    @"color": [UIColor systemGrayColor],   @"section": @(SectionOTA) },
-        @{ @"title": @"Watch Pairing",     @"icon": @"applewatch.radiowaves.left.and.right", @"color": [UIColor systemPurpleColor], @"section": @(SectionNanoRegistry) },
-        @{ @"title": @"Call Recording Sound", @"icon": @"speaker.slash.fill",               @"color": [UIColor systemRedColor],    @"section": @(SectionCallRecordingSound) },
-        @{ @"title": @"Hide Home Bar",      @"icon": @"line.3.horizontal",                   @"color": [UIColor systemGrayColor],   @"section": @(SectionHideHomeBar) },
-    ];
-    if (!file_access_applies()) return rows;   // settings that only iOS 27 is known to read
-    return [rows arrayByAddingObjectsFromArray:@[
-        @{ @"title": @"Parallax",             @"icon": @"move.3d",           @"color": [UIColor systemIndigoColor], @"section": @(SectionParallax) },
-        @{ @"title": @"AirDrop for Everyone", @"icon": @"dot.radiowaves.left.and.right", @"color": [UIColor systemBlueColor], @"section": @(SectionAirDrop) },
-#if CYANIDE_LIQUID_GLASS_AVAILABLE
-        @{ @"title": @"Liquid Glass",         @"icon": @"drop.fill",         @"color": [UIColor systemCyanColor],   @"section": @(SectionLiquidGlass) },
-#endif
-    ]];
+    return @[];
 }
 
 UIViewController *settings_make_process_viewer(void)
@@ -18499,37 +18461,12 @@ static BOOL settings_is_mte_hidden_tool(NSDictionary *row)
 
 - (NSArray<NSDictionary *> *)allSystemBundleRowsUnfiltered
 {
-    return @[
-        @{ @"title": @"Supervision",       @"icon": @"building.2.fill",      @"color": [UIColor systemIndigoColor], @"section": @(SectionSupervision) },
-        @{ @"title": @"CarPlay without Siri", @"icon": @"car.fill",           @"color": [UIColor systemGreenColor],  @"section": @(SectionCarPlay) },
-        // Process Viewer: shipped in 1.7.0 after the rounds 23–42 stability work
-        // (launchd-hijack ABBA avoidance, tro-dance helper liveness, safe-detach
-        // drains) — no longer WIP.
-        @{ @"title": @"Process Viewer",    @"icon": @"list.bullet.rectangle.fill", @"color": [UIColor systemGrayColor], @"section": @(-1), @"custom": @"procmgr" },
-        @{ @"title": @"File Browser",      @"icon": @"folder.fill", @"color": [UIColor systemBlueColor], @"section": @(-1), @"custom": @"filebrowser" },
-        @{ @"title": @"Daemon Manager",    @"icon": @"gearshape.2.fill", @"color": [UIColor systemTealColor], @"section": @(-1), @"custom": @"daemons" },
-        @{ @"title": @"System Info",       @"icon": @"info.circle.fill", @"color": [UIColor systemGreenColor], @"section": @(-1), @"custom": @"sysinfo" },
-        @{ @"title": file_access_applies() ? @"System Cleanup" : @"Cache Cleaner", @"icon": @"trash.fill", @"color": [UIColor systemCyanColor], @"section": @(-1), @"custom": @"cleaner" },
-    ];
+    return @[];
 }
 
-// Settings → Lara: tools ported from lara by rooootdev (with his permission).
 - (NSArray<NSDictionary *> *)laraRows
 {
-    return @[
-        @{ @"title": @"Performance HUD",  @"icon": @"gauge.with.dots.needle.67percent", @"color": [UIColor systemPinkColor],   @"section": @(-1), @"custom": @"lara", @"lara": @(LaraToolPerformanceHUD) },
-        @{ @"title": @"Debug Overlay",    @"icon": @"ladybug.fill",          @"color": [UIColor systemOrangeColor], @"section": @(-1), @"custom": @"lara", @"lara": @(LaraToolDebugOverlay) },
-        @{ @"title": @"Upside Down",      @"icon": @"arrow.up.and.down.circle.fill", @"color": [UIColor systemIndigoColor], @"section": @(-1), @"custom": @"lara", @"lara": @(LaraToolUpsideDown) },
-        @{ @"title": @"Hidden Settings",  @"icon": @"eye.slash.fill",        @"color": [UIColor systemGrayColor],   @"section": @(-1), @"custom": @"lara", @"lara": @(LaraToolHiddenSettings) },
-        @{ @"title": @"JIT Enabler",      @"icon": @"bolt.horizontal.fill",  @"color": [UIColor systemYellowColor], @"section": @(-1), @"custom": @"lara", @"lara": @(LaraToolJIT) },
-        @{ @"title": @"3-App Limit",      @"icon": @"square.stack.3d.up.fill", @"color": [UIColor systemTealColor], @"section": @(-1), @"custom": @"lara", @"lara": @(LaraToolAppLimit) },
-        @{ @"title": @"Wallet Card Art",  @"icon": @"creditcard.fill",       @"color": [UIColor systemGreenColor],  @"section": @(-1), @"custom": @"lara", @"lara": @(LaraToolCards) },
-        @{ @"title": @"App Decrypt",      @"icon": @"lock.open.display",     @"color": [UIColor systemBlueColor],   @"section": @(-1), @"custom": @"lara", @"lara": @(LaraToolDecrypt) },
-        @{ @"title": @"SpringBoard Tools", @"icon": @"dock.rectangle",       @"color": [UIColor systemTealColor],   @"section": @(-1), @"custom": @"lara", @"lara": @(LaraToolSpringBoard) },
-        @{ @"title": @"Font Overwrite",   @"icon": @"textformat",            @"color": [UIColor systemPurpleColor], @"section": @(-1), @"custom": @"lara", @"lara": @(LaraToolFonts) },
-        @{ @"title": @"MobileGestalt",    @"icon": @"cpu.fill",              @"color": [UIColor systemRedColor],    @"section": @(-1), @"custom": @"lara", @"lara": @(-1), @"mg": @YES },
-        @{ @"title": @"Tendies Wallpapers", @"icon": @"photo.on.rectangle.angled", @"color": [UIColor systemCyanColor], @"section": @(-1), @"custom": @"lara", @"lara": @(-1), @"tendies": @YES },
-    ];
+    return @[];
 }
 
 - (NSArray<NSDictionary *> *)filterBundles:(NSArray<NSDictionary *> *)bundles
