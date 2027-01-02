@@ -18402,6 +18402,7 @@ static const NSInteger kPasscodePreviewRow = 1;
         @{ @"title": @"Carrier Alias",      @"icon": @"simcard.2",                           @"color": [UIColor systemGreenColor],  @"section": @(SectionCarrierAlias) },
         @{ @"title": @"Cylinder",           @"icon": @"cube.transparent",                    @"color": [UIColor systemIndigoColor], @"section": @(SectionCylinder) },
         @{ @"title": @"Mis Tweaks",         @"icon": @"wand.and.stars",                      @"color": [UIColor systemPinkColor],   @"section": @(SectionMyTweaks) },
+        @{ @"title": @"Icon Tweaks",        @"icon": @"sparkles",                            @"color": [UIColor systemTealColor],   @"section": @(SectionDarkSwordTweaks) },
         @{ @"title": @"Location Simulator", @"icon": @"location.fill",                       @"color": [UIColor systemGreenColor],  @"section": @(SectionLocationSim) },
         @{ @"title": @"SnowBoard Lite",     @"icon": @"square.stack.3d.up.fill",             @"color": [UIColor systemCyanColor],   @"section": @(SectionSnowBoardLite) },
         @{ @"title": @"LiveWP",             @"icon": @"play.rectangle.fill",                 @"color": [UIColor systemPurpleColor], @"section": @(SectionLiveWP) },
