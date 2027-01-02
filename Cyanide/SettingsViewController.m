@@ -9949,7 +9949,13 @@ static BOOL settings_key_is_dark_tweak(NSString *key)
            [key isEqualToString:kSettingsDSZeroBacklightFade] ||
            [key isEqualToString:kSettingsDSDoubleTapToLock] ||
            [key isEqualToString:kSettingsDSDragCoefficientEnabled] ||
-           [key isEqualToString:kSettingsDSDragCoefficientValue];
+           [key isEqualToString:kSettingsDSDragCoefficientValue] ||
+           [key isEqualToString:kSettingsMTRoundIcons] ||
+           [key isEqualToString:kSettingsMTGhostIcons] ||
+           [key isEqualToString:kSettingsMTDimAll] ||
+           [key isEqualToString:kSettingsMTIconShadow] ||
+           [key isEqualToString:kSettingsMTTiltIcons] ||
+           [key isEqualToString:kSettingsMTScaleIcons];
 }
 
 static BOOL settings_key_affects_package_state(NSString *key)
