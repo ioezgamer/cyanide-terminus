@@ -21907,6 +21907,13 @@ void cyanide_present_contact(UIViewController *host)
     __block UIBackgroundTaskIdentifier bgTask = [[UIApplication sharedApplication]
         beginBackgroundTaskWithName:@"Mis Tweaks" expirationHandler:^{ }];
 
+    // Manten la pantalla encendida durante el apply: si se duerme (auto-lock),
+    // la app se va a segundo plano y la sesion viva con SpringBoard se detacha
+    // (EXCPORT backgrounded=1 -> exception-port traps REFUSED), y el tweak falla
+    // a medio aplicar. Guardamos el valor previo y lo restauramos al terminar.
+    __block BOOL mtPrevIdle = UIApplication.sharedApplication.idleTimerDisabled;
+    UIApplication.sharedApplication.idleTimerDisabled = YES;
+
     __weak typeof(self) weakSelf = self;
     NSString *act = [action copy];
     dispatch_async(dispatch_get_global_queue(QOS_CLASS_USER_INITIATED, 0), ^{
@@ -22098,6 +22105,7 @@ void cyanide_present_contact(UIViewController *host)
             if (bgTask != UIBackgroundTaskInvalid)
                 [[UIApplication sharedApplication] endBackgroundTask:bgTask];
             dispatch_async(dispatch_get_main_queue(), ^{
+                UIApplication.sharedApplication.idleTimerDisabled = mtPrevIdle;
                 [weakSelf reloadSectionOrAll:SectionMyTweaks];
             });
             settings_post_actions_complete_async(ok, msg);
